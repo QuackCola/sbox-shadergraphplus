@@ -98,6 +98,8 @@ public class MainWindow : DockWindow
 	private List<string> _fileHistory = new();
 	private int _fileHistoryPosition = 0;
 
+	private string _previewPath;
+
 	public bool CanOpenMultipleAssets => true;
 	public bool EnableNodePreview => _preview.Preview.EnableNodePreview;
 
@@ -306,6 +308,20 @@ public class MainWindow : DockWindow
 		EditorUtility.OpenFileFolder( path );
 	}
 
+	/// <summary>
+	/// The preview's surface or module name: the graph's, and a hash of the code.
+	/// </summary>
+	private string PreviewName( string code )
+	{
+		var hash = System.Security.Cryptography.SHA256.HashData( System.Text.Encoding.UTF8.GetBytes( code ) );
+		return $"sgp_{SurfaceName( _asset?.Name ?? "untitled" )}_{Convert.ToHexString( hash, 0, 4 ).ToLowerInvariant()}";
+	}
+
+	/// <summary>
+	/// A graph's surface name (<see cref="GraphCompiler.SurfaceName"/>).
+	/// </summary>
+	internal static string SurfaceName( string name ) => GraphCompiler.SurfaceName( name );
+
 	protected virtual void Compile()
 	{
 		_shaderCompileErrors.Clear();
@@ -324,11 +340,16 @@ public class MainWindow : DockWindow
 			return;
 		}
 
-		var assetPath = $"shadergraphplus/{_asset?.Name ?? "untitled"}_shadergraphplus.generated.shader";
-		var resourcePath = System.IO.Path.Combine( ".source2/temp", assetPath );
+		// The preview's Slang shader, named for what it holds: a change is a new shader, so nothing compiled earlier is drawn
+		// for it, and the previous one goes
+		var previewName = PreviewName( _generatedCode );
+		var resourcePath = $".source2/temp/shadergraphplus/{previewName}.shader";
 
-		Editor.FileSystem.Root.CreateDirectory( ".source2/temp/shadergraphplus" );
+		Editor.FileSystem.Root.CreateDirectory( ".source2/temp/shadergraph" );
 		Editor.FileSystem.Root.WriteAllText( resourcePath, _generatedCode );
+		if ( _previewPath is not null && _previewPath != resourcePath && Editor.FileSystem.Root.FileExists( _previewPath ) )
+			Editor.FileSystem.Root.DeleteFile( _previewPath );
+		_previewPath = resourcePath;
 
 		_isCompiling = true;
 		_preview.IsCompiling = _isCompiling;
@@ -337,29 +358,31 @@ public class MainWindow : DockWindow
 
 		_timeSinceCompile = 0;
 
-		CompileAsync( resourcePath );
+		CompileAsync( resourcePath, _graph.Domain == ShaderDomain.PostProcess );
 	}
 
-	private async void CompileAsync( string path )
+	private async void CompileAsync( string path, bool module )
 	{
-		var options = new Sandbox.Engine.Shaders.ShaderCompileOptions
+		var full = Editor.FileSystem.Root.GetFullPath( path );
+
+		// A surface compiles with every pass, a post-processing module with its stages: the shader compiler's own errors
+		string errors;
+		try
 		{
-			ConsoleOutput = true
-		};
-
-		var result = await EditorUtility.CompileShader( Editor.FileSystem.Root, path, options );
-
-		if ( result.Success )
+			errors = module ? await Task.Run( () => ShaderUpgrade.CompileModule( full ) ) : await ShaderUpgrade.CompileSurfaceAsync( full );
+		}
+		catch ( Exception e )
 		{
-			var asset = AssetSystem.RegisterFile( Editor.FileSystem.Root.GetFullPath( path ) );
-
-			while ( !asset.IsCompiledAndUpToDate )
-			{
-				await Task.Yield();
-			}
+			errors = e.Message;
 		}
 
-		MainThread.Queue( () => OnCompileFinished( result.Success ? 0 : 1 ) );
+		MainThread.Queue( () =>
+		{
+			if ( errors is not null )
+				_shaderCompileErrors.AddRange( errors.Split( '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ) );
+
+			OnCompileFinished( errors is null ? 0 : 1 );
+		} );
 	}
 
 	private readonly List<string> _shaderCompileErrors = new();
@@ -425,24 +448,18 @@ public class MainWindow : DockWindow
 
 		if ( exitCode == 0 && _shaderCompileErrors.Count == 0 )
 		{
-			SGPLogger.Info( $"Compile finished in {_timeSinceCompile}" );
+			Log.Info( $"Compile finished in {_timeSinceCompile}" );
 
-			var shaderPath = $"shadergraphplus/{_asset?.Name ?? "untitled"}_shadergraphplus.generated.shader";
+			// The .shader under the temporary folder the game reads: Slang by its content, so the material system draws it as a module
+			var shaderPath = $"shadergraphplus/{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}.shader";
 
-			// Reload the shader otherwise it's gonna be the old wank
-			// Alternatively Material.Create could be made to force reload the shader
-			Editor.ConsoleSystem.Run( $"mat_reloadshaders {shaderPath}" );
-
-			var material = Material.Create( $"{_asset?.Name ?? "untitled"}_shadergraphplus_generated", shaderPath );
-
-			_preview.Material = material;
+			_preview.Material = Material.Create( $"{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}_generated", shaderPath );
 		}
 		else
 		{
-			SGPLogger.Error( $"Compile failed in {_timeSinceCompile}" );
+			Log.Error( $"Compile failed in {_timeSinceCompile}" );
 
-			_output.GraphIssues = _shaderCompileErrors.Select( x => new GraphCompiler.GraphIssue { Message = x } ).ToList();
-
+			_output.GraphIssues = _shaderCompileErrors.Select( x => new GraphCompiler.GraphIssue { Message = x, IsWarning = false } ).ToList();
 			DockManager.RaiseDock( "Output" );
 
 			RestoreShader();
@@ -642,7 +659,12 @@ public class MainWindow : DockWindow
 		}
 
 		var resultNode = _graph.Nodes.OfType<BaseResult>().FirstOrDefault();
-		var compiler = new GraphCompiler( _graph, _shaderTemplate, _registeredShaderFeatures, true );
+		var compiler = new GraphCompiler( _graph, _shaderTemplate, _registeredShaderFeatures, true ) 
+		{ 
+			Name = $"sgp_{SurfaceName( _asset?.Name ?? "untitled" )}" 
+		};
+		compiler.OnAttribute = OnAttribute;
+
 		var nodeErrors = new List<GraphCompiler.GraphIssue>();
 		var nodeWarnings = new List<GraphCompiler.GraphIssue>();
 		var evaluatedCustomFunctions = new List<string>();
@@ -652,6 +674,7 @@ public class MainWindow : DockWindow
 			compiler.OnAttribute = OnAttribute;
 		}
 
+		// Evaluate all nodes
 		foreach ( var node in _graph.Nodes.OfType<BaseNodePlus>() )
 		{
 			node.ClearError();
@@ -883,12 +906,65 @@ public class MainWindow : DockWindow
 		}
 	}
 
+	/// <summary>
+	/// Whether the graph's Slang can be written to <paramref name="shaderPath"/>, the <c>.shader</c> beside it: when there's
+	/// none, it's Slang (the graph's own from an earlier save), or it's a VFX shader an earlier save of the graph generated
+	/// (its template's lines), which goes with its compiled file. A VFX shader written by hand is never written over.
+	/// </summary>
+	private static bool ClaimShaderPath( string shaderPath )
+	{
+		if ( !System.IO.File.Exists( shaderPath ) )
+			return true;
+
+		var text = System.IO.File.ReadAllText( shaderPath );
+		if ( !ShaderUpgrade.IsLegacySource( text ) )
+			return true;
+
+		var generated = text.Contains( "#include \"procedural.hlsl\"" ) && text.Contains( "#define S_UV2 1" )
+			&& text.Contains( "PixelInput MainVs( VertexInput v )" ) && text.Contains( "float4 MainPs( PixelInput i ) : SV_Target0" );
+		if ( !generated )
+		{
+			SGPLogger.Warning( $"{System.IO.Path.GetFileName( shaderPath )} is beside the graph and is a VFX shader it didn't generate: the graph's Slang isn't written over it. Move it away and save again" );
+			return false;
+		}
+
+		AssetSystem.FindByPath( shaderPath )?.Delete();
+		if ( System.IO.File.Exists( shaderPath ) ) System.IO.File.Delete( shaderPath );
+		if ( System.IO.File.Exists( shaderPath + "_c" ) ) System.IO.File.Delete( shaderPath + "_c" );
+		SGPLogger.Info( $"The graph is Slang now; replaced the VFX shader it generated before ({System.IO.Path.GetFileName( shaderPath )})" );
+		return true;
+	}
+
+	/// <summary>
+	/// Remove the <c>.slang</c> an earlier save of the graph wrote beside it, before Slang shaders were <c>.shader</c> files,
+	/// with its compile: only one the graph generated (its procedural include), never a module written by hand.
+	/// </summary>
+	private static void RemoveGeneratedSlang( string slangPath )
+	{
+		if ( !System.IO.File.Exists( slangPath ) || !System.IO.File.ReadAllText( slangPath ).Contains( "#include \"sbox/procedural.slangh\"" ) )
+			return;
+
+		AssetSystem.FindByPath( slangPath )?.Delete();
+		
+		if ( System.IO.File.Exists( slangPath ) )
+			System.IO.File.Delete( slangPath );
+		
+		if ( System.IO.File.Exists( slangPath + "_c" ) )
+			System.IO.File.Delete( slangPath + "_c" );
+
+		SGPLogger.Info( $"the graph's shader is {System.IO.Path.GetFileNameWithoutExtension( slangPath )}.shader now; removed the .slang an earlier save wrote" );
+	}
+
 	private string GenerateShaderCode()
 	{
 		// Go ahead preregister anything before iterating over all the nodes in the graph.
 		RegisterShaderFeatures( out _ );
 
 		var compiler = new GraphCompiler( _graph, _shaderTemplate, _registeredShaderFeatures, false );
+		{
+			Name = SurfaceName( _asset?.Name ?? "untitled" );
+		};
+
 		return compiler.Generate();
 	}
 
@@ -1598,11 +1674,17 @@ public class MainWindow : DockWindow
 		}
 		else
 		{
+			// The graph's Slang shader beside it, name.shader: a surface, or a standalone module for post-processing. The surface's
+			// struct is named like an identifier whatever the file is called (SurfaceName)
 			var shaderPath = System.IO.Path.ChangeExtension( savePath, ".shader" );
 
 			var code = GenerateShaderCode();
 
 			if ( string.IsNullOrWhiteSpace( code ) )
+				return false;
+
+			// The VFX shader the graph wrote before it emitted Slang is replaced; one written by hand is left alone
+			if ( !ClaimShaderPath( shaderPath ) )
 				return false;
 
 			_generatedCodeTextView.Value = code;
@@ -1614,7 +1696,9 @@ public class MainWindow : DockWindow
 
 				if ( !fileInfo.IsReadOnly )
 				{
+					// Write generated shader to file
 					System.IO.File.WriteAllText( shaderPath, code );
+					RemoveGeneratedSlang( System.IO.Path.ChangeExtension( savePath, ".slang" ) );
 				}
 				else
 				{
@@ -1623,7 +1707,9 @@ public class MainWindow : DockWindow
 			}
 			else
 			{
+				// Write generated shader to file
 				System.IO.File.WriteAllText( shaderPath, code );
+				RemoveGeneratedSlang( System.IO.Path.ChangeExtension( savePath, ".slang" ) );
 			}
 
 		}
