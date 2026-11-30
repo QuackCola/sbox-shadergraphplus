@@ -1414,7 +1414,7 @@ public sealed partial class GraphCompiler
 
 		if ( UserShaderTemplate != null )
 		{
-			NodeErrors.Add( new DummyNode(), [$"User Shader Template are non functional in the borealis branch for now."] );
+			NodeErrors.Add( new DummyNode(), [$"User Shader Templates are non-functional in the borealis branch for now."] );
 		}
 
 		// May have already evaluated and there's errors
