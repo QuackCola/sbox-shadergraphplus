@@ -1316,47 +1316,6 @@ public sealed partial class GraphCompiler
 		return new();
 	}
 
-	// TODO : Fix this up
-	/*
-	public string GeneratePostProcessingComponent( PostProcessingComponentInfo postProcessiComponentInfo, string className, string shaderPath )
-	{
-		var ppcb = new PostProcessingComponentBuilder( postProcessiComponentInfo );
-		var type = "";
-
-		foreach ( var parameter in ShaderResult.Parameters )
-		{
-			type = parameter.Value.Result.ComponentType.ToSimpleString();
-
-			if ( type is "System.Boolean" )
-			{
-				ppcb.AddBoolProperty( parameter.Key, parameter.Value.Options );
-			}
-			if ( type is "float" )
-			{
-				ppcb.AddFloatProperty( type, parameter.Key, parameter.Value.Options );
-			}
-			if ( type is "Vector2" )
-			{
-				ppcb.AddVector2Property( type, parameter.Key, parameter.Value.Options );
-			}
-			if ( type is "Vector3" )
-			{
-				ppcb.AddVector3Property( type, parameter.Key, parameter.Value.Options );
-			}
-			if ( type is "Vector4" )
-			{
-				ppcb.AddVector4Property( type, parameter.Key, parameter.Value.Options );
-			}
-			if ( type is "Color" )
-			{
-				ppcb.AddVector4Property( type, parameter.Key, parameter.Value.Options );
-			}
-		}
-
-		return ppcb.Finish( className, shaderPath );
-	}
-	*/
-
 	/// <summary>
 	/// Generate shader code, will evaluate the graph if it hasn't already.
 	/// Different code is generated for preview and not preview.
@@ -1387,50 +1346,6 @@ public sealed partial class GraphCompiler
 		}
 
 		return IsSurfaceShader ? GenerateSurface() : GenerateModule();
-		/*
-		var material = GenerateMaterial();
-		var pixelOutput = GeneratePixelOutput();
-
-		// If we have any errors after evaluating, no point going further
-		if ( Errors.Any() )
-			return null;
-
-		var shaderTemplate = "";
-
-		if ( UserShaderTemplate == null )
-		{
-			shaderTemplate = Graph.Domain switch
-			{
-				ShaderDomain.Surface => ShaderTemplate.ToFormattableString( ShaderTemplateSurface.Code ),
-				ShaderDomain.Sky => ShaderTemplate.ToFormattableString( ShaderTemplateSky.Code ),
-				ShaderDomain.PostProcess => ShaderTemplate.ToFormattableString( ShaderTemplatePostProcess.Code ),
-				_ => throw new NotImplementedException(),
-			};
-		}
-		else
-		{
-			shaderTemplate = ShaderTemplate.ToFormattableString( UserShaderTemplate.Code );
-		}
-
-		return string.Format( shaderTemplate,
-			Graph.Description, // {0}
-			IndentString( GenerateFeatures(), 1 ), // {1}
-			IndentString( GenerateCommon(), 1 ), // {2}
-			IndentString( GenerateStageInputs( ShaderStage.Vertex ), 1 ), // {3}
-			IndentString( GenerateStageInputs( ShaderStage.Pixel ), 1 ), // {4}
-			IndentString( GenerateGlobals(), 1 ), // {5}
-			IndentString( GenerateLocals(), 2 ), // {6}
-			IndentString( material, 2 ), // {7}
-			IndentString( GenerateVertex(), 2 ), // {8}
-			IndentString( GenerateGlobals(), 1 ), // {9}
-			IndentString( GenerateVertexComboRules(), 1 ), // {10}
-			IndentString( GeneratePixelComboRules(), 1 ),  // {11}
-			IndentString( GenerateFunctions( PixelResult ), 1 ),  // {12}
-			IndentString( GenerateFunctions( VertexResult ), 1 ),  // {13}
-			IndentString( GeneratePixelInit(), 2 ), // {14}
-			pixelOutput // {15}
-		);
-		*/
 	}
 
 	/// <summary>
@@ -1476,8 +1391,9 @@ public sealed partial class GraphCompiler
 		);
 	}
 
-
-	/// <summary>Text as a comment's lines, for the top of the file.</summary>
+	/// <summary>
+	/// Text as a comment's lines, for the top of the file.
+	/// </summary>
 	private static string Comment( string text )
 	{
 		if ( string.IsNullOrWhiteSpace( text ) )
@@ -1485,113 +1401,6 @@ public sealed partial class GraphCompiler
 
 		return string.Concat( text.Replace( "\r\n", "\n" ).Split( '\n' ).Select( x => $"// {x.TrimEnd()}\n" ) );
 	}
-
-	/*
-	private string GenerateMaterial()
-	{
-		Stage = ShaderStage.Pixel;
-		Subgraph = null;
-		SubgraphStack.Clear();
-
-		if ( !IsSurfaceShader || Graph.ShadingModel != ShadingModel.Lit ) return "";
-
-		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
-
-		if ( resultNode == null )
-			return null;
-
-		var sb = new StringBuilder();
-		var visited = new HashSet<string>();
-
-		foreach ( var property in GetNodeInputProperties( resultNode.GetType() ) )
-		{
-			if ( property.Name == "PositionOffset" )
-				continue;
-
-			CurrentResultInput = property.Name;
-			visited.Add( property.Name );
-
-			NodeResult result;
-
-			if ( property.GetValue( resultNode ) is NodeInput connection && connection.IsValid() )
-			{
-				result = Result( connection );
-			}
-			else
-			{
-				var editorAttribute = property.GetCustomAttribute<BaseNodePlus.NodeValueEditorAttribute>();
-				if ( editorAttribute == null )
-					continue;
-
-				var valueProperty = resultNode.GetType().GetProperty( editorAttribute.ValueName );
-				if ( valueProperty == null )
-					continue;
-
-				result = ResultValue( valueProperty.GetValue( resultNode ) );
-
-			}
-
-			if ( Errors.Any() )
-				return null;
-
-			if ( !result.IsValid() )
-				continue;
-
-			if ( string.IsNullOrWhiteSpace( result.Code ) )
-				continue;
-
-			var inputAttribute = property.GetCustomAttribute<BaseNodePlus.InputAttribute>();
-			var componentCount = GetComponentCount( inputAttribute.Type );
-
-			sb.AppendLine( $"m.{property.Name} = {result.Cast( componentCount )};" );
-		}
-
-		sb.AppendLine();
-
-		sb.AppendLine( ShaderTemplateSurface.Material_finalize );
-
-		if ( Graph.IsSubgraph )
-		{
-			var subgraphOutputs = Graph.Nodes.OfType<SubgraphOutput>();
-			var reservedPreview = new Dictionary<SubgraphOutputPreviewType, SubgraphOutput>();
-
-			foreach ( var subgraphOutput in subgraphOutputs )
-			{
-				subgraphOutput.ClearError();
-
-				if ( reservedPreview.ContainsKey( subgraphOutput.Preview ) )
-				{
-					subgraphOutput.HasError = true;
-					subgraphOutput.ErrorMessage = $"SubgraphOutput \"{reservedPreview[subgraphOutput.Preview].OutputName}\" has already claimed the \"{subgraphOutput.Preview}\" preview type";
-
-					NodeErrors.Add( subgraphOutput, [subgraphOutput.ErrorMessage] );
-					continue;
-				}
-
-				if ( subgraphOutput.Preview == SubgraphOutputPreviewType.None )
-					continue;
-
-				reservedPreview.Add( subgraphOutput.Preview, subgraphOutput );
-
-				subgraphOutput.AddMaterialOutput( this, sb, subgraphOutput.Preview, out var errors );
-
-				if ( errors.Any() )
-				{
-					NodeErrors.Add( new DummyNode(), errors );
-
-					return "";
-				}
-			}
-
-			reservedPreview.Clear();
-		}
-
-		visited.Clear();
-		CurrentResultInput = null;
-
-		return sb.ToString();
-	}
-	*/
 
 	private string GenerateVertex()
 	{
@@ -1635,19 +1444,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 
 		sb.AppendLine( "#include \"common/features.hlsl\"" );
 
-		/*
-		if ( !IsSkyShader && Graph.BlendMode == BlendMode.Dynamic )
-		{
-			sb.AppendLine( "Feature( F_ALPHA_TEST, 0..1, \"Blending\" );" );
-			sb.AppendLine( "Feature( F_TRANSLUCENT, 0..1, \"Blending\" );" );
-			sb.AppendLine( "FeatureRule( Allow1( F_TRANSLUCENT, F_ALPHA_TEST ), \"Alpha Test and Translucent are not compatible\" );" );
-			sb.AppendLine( "FeatureRule( Requires1( F_ADDITIVE_BLEND, F_TRANSLUCENT ), \"Requires translucency\" );" );
-		}
-		*/
-
-		// Register any Graph level Shader Features...
-		//RegisterShaderFeatures( Graph.shaderFeatureNodeResults );
-
 		foreach ( var feature in ShaderFeatures )
 		{
 			if ( feature.Value is ShaderFeatureBoolean boolFeature )
@@ -1660,18 +1456,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 				sb.AppendLine( $"Feature( {enumFeature.GetFeatureString()}, 0..{enumFeature.Options.Count - 1} ( {optionsBody} ), \"{enumFeature.HeaderName}\" );" );
 			}
 		}
-
-		// TODO :
-		//if ( Graph.FeatureRules.Any() )
-		//{
-		//	foreach ( var rule in Graph.FeatureRules )
-		//	{
-		//		if ( rule.IsValid )
-		//		{
-		//			sb.AppendLine( $"FeatureRule(Allow1( {String.Join( ", ", rule.Features )} ), \"{rule.HoverHint}\");" );
-		//		}
-		//	}
-		//}
 
 		return sb.ToString();
 	}
@@ -1700,15 +1484,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 			sb.AppendLine();
 		}
 
-		/*
-		if ( !IsSkyShader && Graph.BlendMode == BlendMode.Dynamic )
-		{
-			// Dynamic blend mode: Use StaticCombos linked to Features
-			sb.AppendLine( "StaticCombo( S_ALPHA_TEST, F_ALPHA_TEST, Sys( ALL ) );" );
-			sb.AppendLine( "StaticCombo( S_TRANSLUCENT, F_TRANSLUCENT, Sys( ALL ) );" );
-		}
-		else if ( !IsSkyShader ) 
-		*/
 		if ( !IsSkyShader )
 		{
 			var blendMode = Graph.BlendMode;
@@ -1813,6 +1588,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 			sb.AppendLine( "Texture2D g_tColorBuffer < Attribute( \"ColorBuffer\" ); SrgbRead( true ); >;" );
 		}
 
+		/*
 		foreach ( var feature in ShaderFeatures )
 		{
 			if ( IsPreview )
@@ -1826,6 +1602,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 
 			sb.AppendLine();
 		}
+		*/
 
 		if ( IsPreview )
 		{
@@ -1914,16 +1691,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 
 		return sb.ToString();
 	}
-
-	/*
-	/// <summary>
-	/// A sampler's declaration, its state from its annotations.
-	/// </summary>
-	private static string SamplerDeclaration( Sampler sampler, int index )
-	{
-		return $"SamplerState g_sSampler{index} < Filter( {sampler.Filter.ToString().ToUpper()} ); AddressU( {sampler.AddressU.ToString().ToUpper()} ); AddressV( {sampler.AddressV.ToString().ToUpper()} ); >;";
-	}
-	*/
 
 	/// <summary>
 	/// The shader type of a preview attribute's value.
@@ -2121,16 +1888,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 
 		return sb.ToString();
 	}
-
-	/*
-	private string GeneratePixelInit()
-	{
-		Stage = ShaderStage.Pixel;
-		if ( IsSurfaceShader && Graph.ShadingModel == ShadingModel.Lit )
-			return ShaderTemplateSurface.Material_init;
-		return "";
-	}
-	*/
 
 	public static string IndentString( string input, int tabCount )
 	{
