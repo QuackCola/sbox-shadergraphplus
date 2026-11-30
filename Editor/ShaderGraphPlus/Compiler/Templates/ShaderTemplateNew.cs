@@ -8,7 +8,7 @@ public static partial class ShaderTemplate
 	/// stage's includes and render state, {7} {8} the pixel stage's globals and functions, {9} {10} its locals and output.
 	/// </summary>
 	public static string Module => @"// A post-processing shader ShaderGraph generated from its graph, as a standalone module. Edit the graph, not this file.
-{0}
+/*sgp_shader_description*/
 #include ""sbox/pass.slangh""
 
 Mode( Forward );
@@ -16,7 +16,7 @@ Mode( Depth );
 
 #include ""sbox/common_features.slangh""
 
-{1}
+/*sgp_shader_common*/
 #include ""sbox/shared.slangh""
 #include ""sbox/procedural.slangh""
 
@@ -43,20 +43,26 @@ struct PixelInput
 
 #if ( PROGRAM == VFX_PROGRAM_VS )
 #include ""sbox/vertex.slangh""
-{5}{2}{3}
+/*sgp_vertex_combo_rules*/
+/*sgp_vertex_globals*/
+/*sgp_vertex_functions*/
 [shader( ""vertex"" )] PixelInput MainVs( VertexInput v )
 {{
-{4}
+/*sgp_vertex_code*/
 }}
 #endif // VS
 
 #if ( PROGRAM == VFX_PROGRAM_PS )
 #include ""sbox/pixel.slangh""
-{6}{7}{8}
+/*sgp_pixel_combo_rules*/
+/*sgp_pixel_globals*/
+/*sgp_pixel_functions*/
 [shader( ""pixel"" )] float4 MainPs( PixelInput i ) : SV_Target0
 {{
-{9}
-{10}
+
+/*sgp_pixel_code*/
+
+		return /*sgp_pixel_output*/;
 }}
 #endif // PS
 ";
@@ -106,6 +112,53 @@ m.Opacity = saturate( m.Opacity );
 m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 ";
 
+	/// <summary>
+	/// Maps user freindly tags to their internal representation to be used in <see cref="ToFormattableStringNew"/>
+	/// </summary>
+	internal static Dictionary<string, string> TemplateTagMapNew => new()
+	{
+		{ "/*sgp_shader_description*/", "{0}" },
+		{ "/*sgp_shader_common*/", "{1}" },
+		//{ "/*sgp_vertex_input_data*/", "{2}" },
+		//{ "/*sgp_pixel_input_data*/", "{3}" },
+
+		{ "/*sgp_vertex_globals*/", "{8}" },
+		{ "/*sgp_pixel_globals*/", "{4}" },
+
+		{ "/*sgp_vertex_combo_rules*/", "{9}" },
+		{ "/*sgp_pixel_combo_rules*/", "{10}" },
+
+		{ "/*sgp_vertex_functions*/", "{12}" },
+		{ "/*sgp_pixel_functions*/", "{11}" },
+
+		{ "/*sgp_vertex_code*/", "{7}" },
+
+		{ "/*sgp_pixel_code*/", "{5}" },
+		{ "/*sgp_pixel_output*/", "{13}" },
+	};
+
+	/// <summary>
+	/// Convert user freindly tags to their internal representation that can be used by <seealso cref="string.Format(string, ReadOnlySpan{object?})"/>
+	/// </summary>
+	/// <returns>A formatable string</returns>
+	public static string ToFormattableStringNew( string code )
+	{
+		if ( string.IsNullOrWhiteSpace( code ) )
+			return "";
+
+		var formatableString = code;
+
+		// double up all { and }
+		formatableString = formatableString.Replace( "{", "{{" ).Replace( "}", "}}" );
+
+		// Replace all friendly named tags with the ones used by string.Format()
+		foreach ( var tag in TemplateTagMap )
+		{
+			formatableString = formatableString.Replace( tag.Key, tag.Value );
+		}
+
+		return formatableString;
+	}
 
 	/// <summary>
 	/// A function's code as a surface has it: a material texture is a bindless slot (<c>MaterialTexture2D</c>) outside the
