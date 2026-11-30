@@ -12,9 +12,9 @@ public sealed class Sun : ShaderNodePlus
 
 	[Output( typeof( Vector3 ) ), Title( "Direction" )]
 	[Hide]
-	public static NodeResult.Func Direction => ( GraphCompiler compiler ) => new( ResultType.Vector3, "g_DirectionalLightDirection.xyz" );
+	public static NodeResult.Func Direction => ( GraphCompiler compiler ) => compiler.Input( ResultType.Vector3, compiler.SunDirection, "The sun direction" );
 
 	[Output( typeof( Vector3 ) ), Title( "Color" )]
 	[Hide]
-	public static NodeResult.Func Color => ( GraphCompiler compiler ) => new( ResultType.Vector3, "g_DirectionalLightColor.rgb" );
+	public static NodeResult.Func Color => ( GraphCompiler compiler ) => compiler.Input( ResultType.Vector3, compiler.SunColor, "The sun color" );
 }

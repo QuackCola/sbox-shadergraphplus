@@ -36,6 +36,12 @@ public abstract class Unary : ShaderNodePlus
 	[Hide]
 	protected virtual int? Components { get; set; } = null;
 
+	/// <summary>
+	/// Reads screen-space derivatives (ddx, ddy, fwidth): a pixel stage's alone.
+	/// </summary>
+	[Hide]
+	protected virtual bool ScreenDerivative => false;
+
 	public Unary() : base()
 	{
 		ExpandSize = new Vector3( -50, 0 );
@@ -59,6 +65,9 @@ public abstract class Unary : ShaderNodePlus
 				case 4: resultType = ResultType.Vector4; break;
 			}
 		}
+
+		if ( result.IsValid && ScreenDerivative ) 
+			return compiler.ScreenDerivative( Op, result, DisplayInfo.For( this ).Name );
 
 
 		return result.IsValid ? new NodeResult( resultType, $"{Op}( {result} )" ) : default;

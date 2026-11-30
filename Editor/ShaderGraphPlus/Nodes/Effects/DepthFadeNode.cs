@@ -41,10 +41,10 @@ float DepthFade( float3 vWorldPos, float3 vCameraPositionWs, float3 vCameraDirWs
 	[Hide]
 	public NodeResult.Func Result => ( GraphCompiler compiler ) =>
 	{
-		var coords = "i.vPositionSs.xy";
-		var worldPosition = $"i.vPositionWithOffsetWs.xyz + g_vHighPrecisionLightingOffsetWs.xyz";
-		var cameraPosition = "g_vCameraPositionWs";
-		var cameraDirection = "g_vCameraDirWs";
+		var coords = compiler.ScreenPosition;
+		var worldPosition = compiler.WorldPosition;
+		var cameraPosition = compiler.CameraPosition;
+		var cameraDirection = compiler.CameraDirection;
 
 		var depthoffset = compiler.ResultOrDefault( DepthOffset, DefaultDepthOffset );
 		var falloff = compiler.ResultOrDefault( Falloff, DefaultFalloff );

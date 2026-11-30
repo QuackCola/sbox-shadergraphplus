@@ -39,14 +39,14 @@ float Border( float2 vUV , float flWarpAmount )
 	{
 		if ( compiler.Graph.Domain != ShaderDomain.PostProcess )
 		{
-			return NodeResult.Error( $"'{DisplayInfo.Name}' node is only ment to be used in the '{ShaderDomain.PostProcess}' domain." );
+			return NodeResult.Error( $"You cannot use `{DisplayInfo.Name}` nodes with non post-processing shaders." );
 		}
 
 		var coords = compiler.Result( ScreenUVInput );
 		var warpamount = compiler.ResultOrDefault( WarpAmountInput, DefaultWarpAmount );
 
 		string func = compiler.RegisterHLSLFunction( Border, "Border" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : "i.vPositionSs.xy / g_vRenderTargetSize")}, {warpamount}" );
+		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {warpamount}" );
 
 		return new NodeResult( ResultType.Float, funcCall );
 	};

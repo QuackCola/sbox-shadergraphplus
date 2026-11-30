@@ -171,19 +171,9 @@ public sealed class SampleTexture2DNode : Texture2DSamplerBase
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
 		compiler.SetAttribute( attributeName, texture );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		if ( compiler.Stage == GraphCompiler.ShaderStage.Vertex )
-		{
-			return new NodeResult( ResultType.Vector4, $"{textureGlobal}.SampleLevel(" +
-				$" {samplerGlobal}," +
-				$" {coords}, 0 )" );
-		}
-		else
-		{
-			return new NodeResult( ResultType.Vector4, $"{textureGlobal}.Sample( {samplerGlobal}," +
-				$"{coords} )" );
-		}
+		return new NodeResult( ResultType.Vector4, compiler.TextureSample( textureGlobal, samplerGlobal, coords ) );
 	};
 
 	/// <summary>
@@ -272,11 +262,9 @@ public sealed class SampleTexture2DLodNode : Texture2DSamplerBase
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
 		compiler.SetAttribute( attributeName, texture );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		return new NodeResult( ResultType.Vector4, $"{textureGlobal}.SampleLevel(" +
-				$" {samplerGlobal}," +
-				$" {coords}, {lodLevel} )" );
+		return new NodeResult( ResultType.Vector4, compiler.TextureSampleLevel( textureGlobal, samplerGlobal, coords, lodLevel.Code ) );
 	};
 
 	/// <summary>
@@ -374,11 +362,9 @@ public sealed class SampleTexture2DGradientNode : Texture2DSamplerBase
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
 		compiler.SetAttribute( attributeName, texture );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		return new NodeResult( ResultType.Vector4, $"{textureGlobal}.SampleGrad(" +
-				$" {samplerGlobal}," +
-				$" {coords}, ( {ddx} ).xy, ( {ddy} ).xy )" );
+		return new NodeResult( ResultType.Vector4, compiler.TextureSampleGrad( textureGlobal, samplerGlobal, coords, ddx.Code, ddy.Code ) );
 	};
 
 	/// <summary>
@@ -505,9 +491,8 @@ public sealed class SampleTexture2DTriplanarNode : Texture2DSamplerBase
 		var result = compiler.ResultHLSLFunction( "TexTriplanar_Color",
 			textureGlobal,
 			samplerGlobal,
-			coords.IsValid ? coords.Cast( 3 ) : "(i.vPositionWithOffsetWs.xyz + g_vHighPrecisionLightingOffsetWs.xyz) / 39.3701",
-			tileScalar,
-			normal.IsValid ? normal.Cast( 3 ) : "normalize( i.vNormalWs.xyz )",
+			coords.IsValid ? coords.Cast( 3 ) : $"( {compiler.WorldPosition} ) / 39.3701",
+			normal.IsValid ? normal.Cast( 3 ) : $"normalize( {compiler.WorldNormal}.xyz )",
 			blendScalar
 		);
 
@@ -648,11 +633,11 @@ public sealed class SampleTexture2DNormalMapTriplanarNode : Texture2DSamplerBase
 		var result = compiler.ResultHLSLFunction( "TexTriplanar_Normal",
 			textureGlobal,
 			samplerGlobal,
-			coords.IsValid ? coords.Cast( 3 ) : "(i.vPositionWithOffsetWs.xyz + g_vHighPrecisionLightingOffsetWs.xyz) / 39.3701",
+			coords.IsValid ? coords.Cast( 3 ) : $"( {compiler.WorldPosition} ) / 39.3701",
 			tileScalar,
-			normal.IsValid ? normal.Cast( 3 ) : "normalize( i.vNormalWs.xyz )",
+			normal.IsValid ? normal.Cast( 3 ) : $"normalize( {compiler.WorldNormal}.xyz )",
 			blendScalar
-		);
+			);
 
 		if ( OutputSpace == OutputNormalSpace.Tangent )
 		{
@@ -810,9 +795,8 @@ public sealed class SampleTextureCubeNode : ShaderNodePlus
 		var attributeName = textureCubeResult.Code.TrimStart( "g_t" ).ToString();
 		compiler.SetAttribute( attributeName, texture );
 
-		return new NodeResult( ResultType.Vector4, $"TexCubeS( {textureGlobal}," +
-			$"{samplerGlobal}," +
-			$" {(coords.IsValid ? $"{coords.Cast( 3 )}" : ViewDirection.Result.Invoke( compiler ))} )" );
+		return new NodeResult( ResultType.Vector4, compiler.TextureSampleCube( 
+			textureGlobal, samplerGlobal, coords.IsValid ? coords.Cast( 3 ) : ViewDirection.Result.Invoke( compiler ).Code ) );
 	};
 
 	private NodeResult Component( string component, GraphCompiler compiler )
@@ -875,6 +859,15 @@ public sealed class TextureCoord : ShaderNodePlus
 	[Hide]
 	public NodeResult.Func Result => ( GraphCompiler compiler ) =>
 	{
-		return compiler.GetTextureCoordinates( Tiling, UseSecondaryCoord );
+		if ( compiler.IsPreview )
+		{
+			var result = $"{compiler.ResultValue( UseSecondaryCoord )} ? {compiler.Uv2} : {compiler.Uv}";
+			return new( ResultType.Vector2, $"{compiler.ResultValue( Tiling.IsNearZeroLength )} ? {result} : ({result}) * {compiler.ResultValue( Tiling )}" );
+		}
+		else
+		{
+			var result = UseSecondaryCoord ? compiler.Uv2 : compiler.Uv;
+			return Tiling.IsNearZeroLength ? new( ResultType.Vector2, result ) : new( ResultType.Vector2, $"{result} * {compiler.ResultValue( Tiling )}" );
+		}
 	};
 }

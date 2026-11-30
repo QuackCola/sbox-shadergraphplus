@@ -43,7 +43,7 @@ float Vignette( float2 vUV , float flVignetteIntensity, float flVignetteOpacity 
 	{
 		if ( compiler.Graph.Domain != ShaderDomain.PostProcess )
 		{
-			return NodeResult.Error( $"'{DisplayInfo.Name}' node is only ment to be used in the '{ShaderDomain.PostProcess}' domain." );
+			return NodeResult.Error( $"You cannot use `{DisplayInfo.Name}` nodes with non post-processing shaders." );
 		}
 
 		var coords = compiler.Result( ScreenUVInput );
@@ -51,7 +51,7 @@ float Vignette( float2 vUV , float flVignetteIntensity, float flVignetteOpacity 
 		var vignetteopacity = compiler.ResultOrDefault( VignetteOpacityInput, DefaultVignetteOpacity );
 
 		string func = compiler.RegisterHLSLFunction( Vignette, "Vignette" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : "i.vPositionSs.xy / g_vRenderTargetSize")}, {vignetteintensity}, {vignetteopacity}" );
+		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {vignetteintensity}, {vignetteopacity}" );
 
 		return new NodeResult( ResultType.Float, funcCall );
 	};

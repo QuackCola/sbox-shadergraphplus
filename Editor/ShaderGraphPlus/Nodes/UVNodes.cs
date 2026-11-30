@@ -58,7 +58,7 @@ float2 UVRotation( float2 vUv, float2 vRotationCenter, float flRotation )
 		var rotationcenter = compiler.ResultOrDefault( RotationCenter, DefaultRotationCenter );
 		var rotation = compiler.ResultOrDefault( Rotation, DefaultRotation );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		string func = compiler.RegisterHLSLFunction( UVRotation, "UVRotation" );
 		string funcCall = compiler.ResultHLSLFunction( func, $"{coords}, {rotationcenter}, {rotation}" );
@@ -105,7 +105,7 @@ public sealed class UVScaleNode : ShaderNodePlus
 		var inputCoords = compiler.Result( Coords );
 		var scale = compiler.ResultOrDefault( Scale, DefaultScale );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		//string func = compiler.RegisterHLSLFunction( UVScale );
 		//string funcCall = compiler.ResultFunction( func, $"{coords}, {scale}" );
@@ -167,7 +167,7 @@ float2 UVScaleByPoint( float2 vUv, float flCenter, float2 flScale )
 		var center = compiler.ResultOrDefault( Center, DefaultCenter );
 		var scale = compiler.ResultOrDefault( Scale, DefaultScale );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		string func = compiler.RegisterHLSLFunction( UVScaleByPoint, "UVScaleByPoint" );
 		string funcCall = compiler.ResultHLSLFunction( func, $"{coords}, {center}, {scale}" );
@@ -223,12 +223,12 @@ float2 UVScroll( float flTime, float2 vUv, float2 vScrollSpeed )
 		var inputTime = compiler.Result( Time );
 		var scrollspeed = compiler.ResultOrDefault( ScrollSpeed, DefaultScrollSpeed );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		//string func = compiler.RegisterHLSLFunction( UVScroll );
 		//string funcCall = compiler.ResultFunction( func, $"{time}, {coords}, {scrollspeed}" );
 
-		return new NodeResult( ResultType.Vector2, $"({coords} + {(Time.IsValid() ? inputTime.Code : "g_flTime")} * {scrollspeed})" );
+		return new NodeResult( ResultType.Vector2, $"({coords} + {(Time.IsValid() ? inputTime.Code : compiler.Time)} * {scrollspeed})" );
 	};
 }
 
@@ -255,13 +255,13 @@ public class UVCurveRemapNode : ShaderNodePlus
 	{
 		if ( compiler.Graph.Domain != ShaderDomain.PostProcess )
 		{
-			return NodeResult.Error( $"'{DisplayInfo.Name}' node is only ment to be used in the '{ShaderDomain.PostProcess}' domain." );
+			return NodeResult.Error( $"You cannot use `{DisplayInfo.Name}` nodes with non post-processing shaders." );
 		}
 
 		var coords = compiler.Result( ScreenUVInput );
 		var curvature = compiler.ResultOrDefault( CurvatureInput, DefaultCurvature );
 
-		var funcCall = compiler.ResultHLSLFunction( "CurveRemapUV", $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : "i.vPositionSs.xy / g_vRenderTargetSize")}, {curvature}" );
+		var funcCall = compiler.ResultHLSLFunction( "CurveRemapUV", $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {curvature}" );
 
 		return new NodeResult( ResultType.Vector2, funcCall );
 
@@ -306,7 +306,7 @@ public sealed class TileAndOffset : ShaderNodePlus
 		var tile = compiler.ResultOrDefault( Tile, DefaultTile );
 		var offset = compiler.ResultOrDefault( Offset, DefaultOffset );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		var funcCall = $"TileAndOffsetUv( {coords}," +
 			$" {(tile.IsValid ? tile.Cast( 2 ) : "1.0f")}," +
@@ -390,7 +390,7 @@ float2 FlipBook( float2 vUV, float flWidth, float flHeight, int nTileIndex, bool
 	{
 		if ( compiler.Graph.Domain is ShaderDomain.PostProcess )
 		{
-			return NodeResult.Error( $"{DisplayInfo.Name} Is not ment for postprocessing shaders!" );
+			return NodeResult.Error( $"You cannot use `{DisplayInfo.Name}` nodes with post-processing shaders." );
 		}
 
 		var inputCoords = compiler.Result( Coords );
@@ -400,7 +400,7 @@ float2 FlipBook( float2 vUV, float flWidth, float flHeight, int nTileIndex, bool
 		var invertX = compiler.ResultOrDefault( InvertX, DefaultInvertX );
 		var invertY = compiler.ResultOrDefault( InvertY, DefaultInvertY );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		string func = compiler.RegisterHLSLFunction( FlipBook, "FlipBook" );
 		string funcCall = compiler.ResultHLSLFunction( func, $"{coords}, {width}, {height}, {tileindex}, {invertX}, {invertY}" );

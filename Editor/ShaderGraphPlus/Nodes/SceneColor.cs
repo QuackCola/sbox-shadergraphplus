@@ -117,17 +117,27 @@ float2 MapSceneColorCoords( float2 vInput, float2 vModes )
 		var uvModes = $"float2( {(int)AddressU}, {(int)AddressV} )";
 		var func = compiler.RegisterHLSLFunction( MapSceneColorCoords, "MapSceneColorCoords" );
 
-		var coords = inputCoords.IsValid ? compiler.ResultHLSLFunction( func, inputCoords.Cast( 2 ), uvModes ) : $"CalculateViewportUv( {compiler.ResultHLSLFunction( func, "i.vPositionSs.xy", uvModes )} )";
-
 		if ( graph.Domain is ShaderDomain.PostProcess )
 		{
-			return new NodeResult( ResultType.Vector3, $"g_tColorBuffer.Sample( g_sAniso, {coords} ).rgb" );
+			return new NodeResult( ResultType.Vector3, $"g_tColorBuffer.Sample( g_sAniso, {(
+				inputCoords.IsValid
+				? $"{compiler.ResultHLSLFunction( func, inputCoords.Cast( 2 ), uvModes )}"
+				: $"CalculateViewportUv( {compiler.ResultHLSLFunction( func, "i.vPositionSs.xy", uvModes )} )"
+			)} ).rgb" );
 		}
 
-		compiler.RegisterGlobal( "bWantsFBCopyTexture", "BoolAttribute( bWantsFBCopyTexture, true );" );
-		compiler.RegisterGlobal( "g_tFrameBufferCopyTexture", "Texture2D g_tFrameBufferCopyTexture < Attribute( \"FrameBufferCopyTexture\"); SrgbRead( false ); >;" );
+		if ( compiler.IsVs )
+		{
+			return NodeResult.Error( $"`{DisplayInfo.Name}` isn't available in the vertex stage" );
+		}
 
-		return new NodeResult( ResultType.Vector3, $"g_tFrameBufferCopyTexture.Sample( g_sAniso, {coords}{(compiler.IsPreview ? " * g_vFrameBufferCopyInvSizeAndUvScale.zw" : "")} ).rgb" );
+		// A surface's frame-buffer copy, read with its own scale (it may be larger than the view), at the pixel or the
+		// coordinates given (0..1 across the view)
+		var (copy, uvScale) = compiler.FrameBufferCopy();
+		var uv = inputCoords.IsValid
+			? compiler.ResultHLSLFunction( func, inputCoords.Cast( 2 ), uvModes )
+			: compiler.ViewportUv( $"{compiler.ScreenPosition}.xy" );
+		return new NodeResult( ResultType.Vector3, $"{copy}.Sample( g_sSceneColor, ( {uv} ) * {uvScale} ).rgb" );
 	};
 }
 

@@ -58,8 +58,8 @@ float2 BumpOffset( float flHeightMap, float flDepthScale, float flReferencePlane
 	[Hide]
 	public NodeResult.Func Result => ( GraphCompiler compiler ) =>
 	{
-		var worldPosition = $"i.vPositionWithOffsetWs.xyz + g_vHighPrecisionLightingOffsetWs.xyz";
-		var tangentViewVector = compiler.ResultHLSLFunction( "GetTangentViewVector", $"{worldPosition}, i.vNormalWs, i.vTangentUWs, i.vTangentVWs" );
+		var worldPosition = compiler.WorldPosition;
+		var tangentViewVector = compiler.ResultHLSLFunction( "GetTangentViewVector", $"{worldPosition}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV}" );
 
 		var inputHeight = compiler.ResultOrDefault( InputHeight, DefaultHeight );
 		var inputDepthScale = compiler.ResultOrDefault( InputDepthScale, DefaultDepthScale );
@@ -68,10 +68,10 @@ float2 BumpOffset( float flHeightMap, float flDepthScale, float flReferencePlane
 
 		string func = compiler.RegisterHLSLFunction( BumpOffset, "BumpOffset" );
 		string funcCall = compiler.ResultHLSLFunction( func,
-			$"{inputHeight}, " +
-			$"{inputDepthScale}, " +
-			$"{inputReferencePlane}, " +
-			$"{(inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates())}, " +
+			$"{inputHeight}",
+			$"{inputDepthScale}",
+			$"{inputReferencePlane}",
+			inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv,
 			$"{tangentViewVector}"
 		);
 

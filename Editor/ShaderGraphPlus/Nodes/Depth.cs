@@ -3,54 +3,41 @@
 /// <summary>
 /// Sample depth texture
 /// </summary>
-[Title( "Scene Depth" ), Category( "Camera" )]
+[Title( "Depth" ), Category( "Camera" )]
 public sealed class Depth : ShaderNodePlus
 {
 	[JsonIgnore, Hide, Browsable( false )]
 	public override Color NodeTitleColor => ShaderGraphPlusTheme.NodeHeaderColors.GlobalVariableNode;
 
-	public enum DepthSamplingMode
-	{
-		/// <summary>
-		/// Depth value as-is from the depth buffer.
-		/// </summary>
-		Raw,
-		/// <summary>
-		/// Normalized depth value.
-		/// </summary>
-		Normalized,
-		/// <summary>
-		/// Linearized depth value, which is absolute coordinates away from the camera
-		/// </summary>
-		Linear
-	}
-
-	[Hide]
-	public override string Title => $"{DisplayInfo.For( this ).Name} ({SamplingMode})";
-
-	[Input( typeof( Vector2 ) ), Title( "Screen Pos" ), Hide]
-	public NodeInput ScreenPosition { get; set; }
-
-	/// <summary>
-	/// How to sample the depth buffer.
-	/// </summary>
-	public DepthSamplingMode SamplingMode { get; set; } = DepthSamplingMode.Linear;
+	[Input( typeof( Vector2 ) ), Hide]
+	public NodeInput UV { get; set; }
 
 	[Output( typeof( float ) ), Hide]
 	public NodeResult.Func Out => ( GraphCompiler compiler ) =>
 	{
-		var result = ScreenPosition.IsValid() ? compiler.Result( ScreenPosition ).Cast( 2 ) :
-			compiler.IsVs ? "i.vPositionPs.xy" : "i.vPositionSs.xy";
+		var result = UV.IsValid() ? compiler.Result( UV ).Cast( 2 ) : compiler.ScreenPosition is { } p ? $"{p}.xy" : null;
 
-		string funcCall = "";
-		switch ( SamplingMode )
-		{
-			case DepthSamplingMode.Raw: funcCall = $"Depth::Get( {result} )"; break;
-			case DepthSamplingMode.Normalized: funcCall = $"Depth::GetNormalized( {result} )"; break;
-			case DepthSamplingMode.Linear: funcCall = $"Depth::GetLinear( {result} )"; break;
-			default: SGPLogger.Error( $"Unknown Mode : \"{SamplingMode}\"" ); break;
-		}
+		return compiler.Input( ResultType.Float, result is null ? null : compiler.Depth( result ), "The depth" );
+	};
+}
 
-		return new NodeResult( ResultType.Float, funcCall );
+/// <summary>
+/// Sample linear depth, which is absolute coordinates away from the camera
+/// </summary>
+[Title( "Linear Depth" ), Category( "Camera" )]
+public sealed class LinearDepth : ShaderNodePlus
+{
+	[JsonIgnore, Hide, Browsable( false )]
+	public override Color NodeTitleColor => ShaderGraphPlusTheme.NodeHeaderColors.GlobalVariableNode;
+
+	[Input( typeof( Vector2 ) ), Hide]
+	public NodeInput UV { get; set; }
+
+	[Output( typeof( float ) ), Hide]
+	public NodeResult.Func Out => ( GraphCompiler compiler ) =>
+	{
+		var result = UV.IsValid() ? compiler.Result( UV ).Cast( 2 ) : compiler.ScreenPosition is { } p ? $"{p}.xy" : null;
+
+		return compiler.Input( ResultType.Float, result is null ? null : compiler.LinearDepth( result ), "The linear depth" );
 	};
 }

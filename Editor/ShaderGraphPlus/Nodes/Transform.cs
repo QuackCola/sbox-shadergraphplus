@@ -123,7 +123,7 @@ public sealed class TransformNormal : ShaderNodePlus
 		if ( !result.IsValid )
 		{
 			// No input, just return the vertex normal in worldspace or a default tangent space output.
-			return OutputSpace == OutputNormalSpace.World ? new NodeResult( ResultType.Vector3, "i.vNormalWs.xyz" ) : new NodeResult( ResultType.Vector3, "float3( 0, 0, 1 )" );
+			return OutputSpace == OutputNormalSpace.World ? new NodeResult( ResultType.Vector3, $"{compiler.WorldNormal}.xyz" ) : new NodeResult( ResultType.Vector3, "float3( 0, 0, 1 )" );
 		}
 
 		// Cast the result to a float3
@@ -145,16 +145,19 @@ public sealed class TransformNormal : ShaderNodePlus
 		if ( InputSpace == NormalSpace.Object )
 		{
 			inputNormal = compiler.ResultHLSLFunction( "Vec3OsToTs", inputNormal,
-				"i.vNormalOs.xyz",
-				"i.vTangentUOs_flTangentVSign.xyz",
-				"cross( i.vNormalOs.xyz, i.vTangentUOs_flTangentVSign.xyz ) * i.vTangentUOs_flTangentVSign.w" );
+				$"{compiler.ObjectNormal}.xyz",
+				$"{compiler.ObjectTangent}.xyz",
+				$"cross( {compiler.ObjectNormal}.xyz, {compiler.ObjectTangent}.xyz ) * {compiler.ObjectTangent}.w" );
 		}
 		else if ( InputSpace == NormalSpace.World )
 		{
-			inputNormal = $"Vec3WsToTs( {inputNormal}, i.vNormalWs, i.vTangentUWs, i.vTangentVWs )";
+			var toTangent = compiler.IsSurfaceShader ? compiler.ResultHLSLFunction( "Vec3WsToTs", inputNormal, compiler.WorldNormal, compiler.WorldTangentU, compiler.WorldTangentV ) : null;
+			inputNormal = toTangent ?? $"Vec3WsToTs( {inputNormal}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV} )";
 		}
 
-		return OutputSpace == OutputNormalSpace.World ? new NodeResult( ResultType.Vector3, $"TransformNormal( {inputNormal}, i.vNormalWs, i.vTangentUWs, i.vTangentVWs )" ) : new NodeResult( ResultType.Vector3, $"{inputNormal}" );
+		return OutputSpace == OutputNormalSpace.World ? 
+		new NodeResult( ResultType.Vector3, $"TransformNormal( {inputNormal}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV} )" ) : 
+		new NodeResult( ResultType.Vector3, $"{inputNormal}" );
 	};
 }
 
@@ -183,8 +186,13 @@ public sealed class ApplyTrs : ShaderNodePlus
 	[Hide]
 	public NodeInput Scale { get; set; }
 
+	[InputDefault( nameof( Vector ) )]
+	public Vector3 DefaultVector { get; set; } = Vector3.Zero;
+	[InputDefault( nameof( Translation ) )]
 	public Vector3 DefaultTranslation { get; set; } = Vector3.Zero;
+	[InputDefault( nameof( Rotation ) )]
 	public Rotation DefaultRotation { get; set; } = global::Rotation.Identity;
+	[InputDefault( nameof( Scale ) )]
 	public Vector3 DefaultScale { get; set; } = Vector3.One;
 
 	[Output]
@@ -195,7 +203,7 @@ public sealed class ApplyTrs : ShaderNodePlus
 
 		if ( !vector.IsValid() )
 		{
-			return NodeResult.MissingInput( nameof( Vector ) );
+			vector = compiler.ResultValue( DefaultVector );
 		}
 
 		// Only use DefaultXYZ if a non-default value is specified, so we can skip some matrix multiplications
@@ -254,11 +262,14 @@ public sealed class PolarCoordinates : ShaderNodePlus
 	[Hide]
 	public NodeInput LengthScale { get; set; }
 
+	[InputDefault( nameof( Center ) )]
 	public Vector2 DefaultCenter { get; set; } = 0.5f;
+	[InputDefault( nameof( RadialScale ) )]
 	public float DefaultRadialScale { get; set; } = 1.0f;
+	[InputDefault( nameof( LengthScale ) )]
 	public float DefaultLengthScale { get; set; } = 1.0f;
 
-	[Output]
+	[Output( typeof( Vector2 ) )]
 	[Hide]
 	public NodeResult.Func Result => ( GraphCompiler compiler ) =>
 	{
@@ -267,7 +278,7 @@ public sealed class PolarCoordinates : ShaderNodePlus
 		var radialScale = compiler.ResultOrDefault( RadialScale, DefaultRadialScale );
 		var lengthScale = compiler.ResultOrDefault( LengthScale, DefaultLengthScale );
 
-		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
 		return new NodeResult( ResultType.Vector2, $"PolarCoordinates( ( {coords} ) - ( {(center.IsValid ? center : "0.0f")} ), {(radialScale.IsValid ? radialScale : "1.0f")}, {(lengthScale.IsValid ? lengthScale : "1.0f")} )" );
 	};
@@ -690,50 +701,42 @@ public sealed class HeightToNormal : ShaderNodePlus
 	[Hide]
 	public NodeInput Strength { get; set; }
 
-	//[Input(typeof(Vector3))]
-	//[Hide]
-	//[Title("Position")]
-	//public NodeInput WorldPos { get; set; }
+	[Input( typeof( Vector3 ) )]
+	[Hide]
+	[Title( "Position" )]
+	public NodeInput WorldPos { get; set; }
 
-	//[Input(typeof(Vector3))]
-	//[Hide]
-	//public NodeInput Normal { get; set; }
+	[Input( typeof(Vector3 ) )]
+	[Hide]
+	public NodeInput WorldNormal { get; set; }
 
+	[InputDefault( nameof( Strength ) )]
 	public float DefaultStrength { get; set; } = 0.1f;
 
 	[Output( typeof( Vector3 ) )]
 	[Hide]
 	public NodeResult.Func Result => ( GraphCompiler compiler ) =>
 	{
-
 		var height = compiler.Result( Height );
 		var strength = compiler.ResultOrDefault( Strength, DefaultStrength );
-		var worldpos = "i.vPositionWithOffsetWs.xyz + g_vHighPrecisionLightingOffsetWs.xyz";//compiler.Result(WorldPos);
-		var worldnormal = "i.vNormalWs";//compiler.Result(Normal);
+		var worldPosition = compiler.Result( WorldPos );
+		var worldNormal = compiler.Result( WorldNormal );
 
 		if ( !height.IsValid() )
 		{
 			return NodeResult.MissingInput( nameof( Height ) );
 		}
-		//if (!worldpos.IsValid())
-		//{
-		//	return NodeResult.MissingInput(nameof(WorldPos));
-		//}
-		//if (!worldnormal.IsValid())
-		//{
-		//	return NodeResult.MissingInput(nameof(Normal));
-		//}
 
 		var result = compiler.ResultHLSLFunction( "Height2Normal",
 			$"{height}",
 			$"{strength}",
-			$"{worldpos}",
-			$"{worldnormal}"
+			worldPosition.IsValid ? worldPosition.Cast( 3 ) : compiler.WorldPosition,
+			worldNormal.IsValid ? worldNormal.Cast( 3 ) : compiler.WorldNormal
 		);
 
 		if ( OutputSpace == OutputNormalSpace.Tangent )
 		{
-			result = $"Vec3WsToTs( {result}, i.vNormalWs, i.vTangentUWs, i.vTangentVWs )";
+			result = $"Vec3WsToTs( {result}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV} )";
 		}
 
 		return new NodeResult( ResultType.Vector3, result );

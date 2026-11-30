@@ -17,7 +17,7 @@ public abstract class NoiseNode : ShaderNodePlus
 	public NodeResult.Func Result => ( GraphCompiler compiler ) =>
 	{
 		var result = compiler.Result( Coords );
-		var coords = result.IsValid ? $"{result.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = result.IsValid ? $"{result.Cast( 2 )}" : compiler.Uv;
 
 		return new( ResultType.Float, $"{Func}( {coords} )" );
 	};
@@ -99,7 +99,7 @@ public sealed class VoronoiNoise : ShaderNodePlus
 		string angleStr = $"{(angleOffset.IsValid ? angleOffset.Cast( 1 ) : compiler.ResultValue( AngleOffset ))}";
 		string densityStr = $"{(cellDensity.IsValid ? cellDensity.Cast( 1 ) : compiler.ResultValue( CellDensity ))}";
 
-		var coords = result.IsValid ? $"{result.Cast( 2 )}" : compiler.GetTextureCoordinates();
+		var coords = result.IsValid ? $"{result.Cast( 2 )}" : compiler.Uv;
 
 		return new( ResultType.Float, $"{(Worley ? "1.0f - " : string.Empty)}VoronoiNoise( {coords}, {angleStr}, {densityStr} )" );
 	};

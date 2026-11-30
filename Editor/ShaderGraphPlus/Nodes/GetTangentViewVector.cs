@@ -4,8 +4,8 @@ namespace ShaderGraphPlus.Nodes;
 /// <summary>
 /// Returns the tangent view vector, which is the direction from the camera to the position in tangent space.
 /// </summary>
-[Title( "Get Tangent View Vector" ), Category( "Utility" ), Icon( "visibility" )]
-public sealed class GetTangentViewVectorNode : ShaderNodePlus
+[Title( "Tangent View Vector" ), Category( "Utility" ), Icon( "visibility" )]
+public sealed class TangentViewVectorNode : ShaderNodePlus
 {
 	[JsonIgnore, Hide, Browsable( false )]
 	public override Color NodeTitleColor => ShaderGraphPlusTheme.NodeHeaderColors.FunctionNode;
@@ -26,7 +26,7 @@ public sealed class GetTangentViewVectorNode : ShaderNodePlus
 	[Input( typeof( Vector3 ) )]
 	public NodeInput TangentVWs { get; set; }
 
-	public GetTangentViewVectorNode()
+	public TangentViewVectorNode()
 	{
 		ExpandSize = new Vector2( 32, 0 );
 	}
@@ -37,7 +37,7 @@ public sealed class GetTangentViewVectorNode : ShaderNodePlus
 	{
 		if ( compiler.Graph.Domain is ShaderDomain.PostProcess )
 		{
-			return NodeResult.Error( $"{DisplayInfo.Name} Is not ment for postprocessing shaders!" );
+			return NodeResult.Error( $"You cannot use `{DisplayInfo.Name}` nodes with post-processing shaders." );
 		}
 
 		var worldPosition = compiler.Result( WorldSpacePosition );
@@ -46,10 +46,10 @@ public sealed class GetTangentViewVectorNode : ShaderNodePlus
 		var tangentVws = compiler.Result( TangentVWs );
 
 		var result = compiler.ResultHLSLFunction( "GetTangentViewVector",
-				$"{(worldPosition.IsValid ? worldPosition : "i.vPositionWithOffsetWs.xyz + g_vHighPrecisionLightingOffsetWs.xyz")}",
-				$"{(worldNormal.IsValid ? worldNormal : "i.vNormalWs")}",
-				$"{(tangentUws.IsValid ? tangentUws : "i.vTangentUWs")}",
-				$"{(tangentVws.IsValid ? tangentVws : "i.vTangentVWs")}"
+				$"{(worldPosition.IsValid ? worldPosition : compiler.WorldPosition )}",
+				$"{(worldNormal.IsValid ? worldNormal : compiler.WorldNormal )}",
+				$"{(tangentUws.IsValid ? tangentUws : compiler.WorldTangentU )}",
+				$"{(tangentVws.IsValid ? tangentVws : compiler.WorldTangentV )}"
 		);
 
 		return new NodeResult( ResultType.Vector3, $"{result}" );

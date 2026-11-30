@@ -33,7 +33,7 @@ float3 GerstnerWaves(float3 vWorldSpacePosition, float2 vDirection, float flWave
 	[Description( "" )]
 	[Input( typeof( Vector3 ) )]
 	[Hide]
-	public NodeInput WorldSpacePosition { get; set; }
+	public NodeInput WorldPosition { get; set; }
 
 	/// <summary>
 	/// Direction of the waves.
@@ -76,10 +76,10 @@ float3 GerstnerWaves(float3 vWorldSpacePosition, float2 vDirection, float flWave
 	/// <summary>
 	/// How many waves there should be.
 	/// </summary>
-	[Title( "Num Waves" )]
+	[Title( "Wave Count" )]
 	[Input( typeof( float ) )]
 	[Hide]
-	public NodeInput NumWaves { get; set; }
+	public NodeInput NumberWaves { get; set; }
 
 	/// <summary>
 	/// Gravitational constant to be used. Default is 385.827
@@ -94,12 +94,23 @@ float3 GerstnerWaves(float3 vWorldSpacePosition, float2 vDirection, float flWave
 		ExpandSize = new Vector2( 32, 0 );
 	}
 
+	[InputDefault( nameof ( Direction ) )]
 	public Vector2 DefaultDirection { get; set; } = new Vector2( 0.0f, 1.0f );
+
+	[InputDefault( nameof( WaveLength ) )]
 	public float DefaultWaveLength { get; set; } = 0.4f;
+
+	[InputDefault( nameof( Speed ) )]
 	public float DefaultSpeed { get; set; } = 0.05f;
+
+	[InputDefault( nameof( Amplitude ) )]
 	public float DefaultAmplitude { get; set; } = 0.5f;
+
+	[InputDefault( nameof( Steepness ) )]
 	public float DefaultSteepness { get; set; } = 0.420f;
-	public float DefaultNumWaves { get; set; } = 1.0f;
+
+	[InputDefault( nameof( NumberWaves ) )]
+	public float DefaultNumberWaves { get; set; } = 1.0f;
 
 	/// <summary>
 	/// Gravitational constant to be used. Default is 385.827
@@ -115,24 +126,18 @@ float3 GerstnerWaves(float3 vWorldSpacePosition, float2 vDirection, float flWave
 			return NodeResult.Error( $"{DisplayInfo.Name} Is not ment for postprocessing shaders!" );
 		}
 
-		var worldspaceposition = compiler.Result( WorldSpacePosition );
-
-		if ( !worldspaceposition.IsValid() )
-		{
-			return NodeResult.MissingInput( nameof( WorldSpacePosition ) );
-		}
-
+		var worldPosition = compiler.Result( WorldPosition );
 		var direction = compiler.ResultOrDefault( Direction, DefaultDirection );
-		var wavelength = compiler.ResultOrDefault( WaveLength, DefaultWaveLength );
+		var waveLength = compiler.ResultOrDefault( WaveLength, DefaultWaveLength );
 		var speed = compiler.ResultOrDefault( Speed, DefaultSpeed );
 		var amplitude = compiler.ResultOrDefault( Amplitude, DefaultAmplitude );
 		var steepness = compiler.ResultOrDefault( Steepness, DefaultSteepness );
-		var numwaves = compiler.ResultOrDefault( NumWaves, DefaultNumWaves );
-		var gravityconstant = compiler.ResultOrDefault( GravityConstant, DefaultGravityConstant );
+		var numwaves = compiler.ResultOrDefault( NumberWaves, DefaultNumberWaves );
+		var gravityConstant = compiler.ResultOrDefault( GravityConstant, DefaultGravityConstant );
 
 
 		string func = compiler.RegisterHLSLFunction( GerstnerWaves, "GerstnerWaves" );
-		string funcCall = compiler.ResultHLSLFunction( func, $" {worldspaceposition}, {direction}, {wavelength}, {speed}, {amplitude}, {steepness}, {numwaves}, {gravityconstant}" );
+		string funcCall = compiler.ResultHLSLFunction( func, $"{(worldPosition.IsValid ? worldPosition.Cast( 3 ) : compiler.WorldPosition)}, {direction}, {waveLength}, {speed}, {amplitude}, {steepness}, {numwaves}, {gravityConstant}" );
 
 		return new NodeResult( ResultType.Vector3, funcCall );
 	};
