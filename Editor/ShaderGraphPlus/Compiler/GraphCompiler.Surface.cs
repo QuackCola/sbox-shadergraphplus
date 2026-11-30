@@ -468,6 +468,7 @@ public sealed partial class GraphCompiler
 		// Evaluate: the pixel stage
 		sb.Append( '\n' );
 		sb.Append( interpolated ? $"\tpublic Material Evaluate( SurfaceInput i, {varyings} o )\n\t{{\n" : "\tpublic Material Evaluate( SurfaceInput i )\n\t{\n" );
+		sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
 		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "" );
 		sb.Append( IndentString( material.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
 		if ( Graph.BlendMode == BlendMode.Masked ) sb.Append( "\t\tm.AlphaTestReference = AlphaTestReference;\n" );
@@ -531,7 +532,6 @@ public sealed partial class GraphCompiler
 			return null;
 
 		var sb = new StringBuilder();
-		sb.Append( ShaderTemplate.MaterialInit );
 
 		var visited = new HashSet<string>();
 
