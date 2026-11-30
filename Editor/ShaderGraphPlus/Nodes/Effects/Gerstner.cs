@@ -94,7 +94,7 @@ float3 GerstnerWaves(float3 vWorldSpacePosition, float2 vDirection, float flWave
 		ExpandSize = new Vector2( 32, 0 );
 	}
 
-	[InputDefault( nameof ( Direction ) )]
+	[InputDefault( nameof( Direction ) )]
 	public Vector2 DefaultDirection { get; set; } = new Vector2( 0.0f, 1.0f );
 
 	[InputDefault( nameof( WaveLength ) )]

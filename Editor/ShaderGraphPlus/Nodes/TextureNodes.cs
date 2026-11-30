@@ -795,7 +795,7 @@ public sealed class SampleTextureCubeNode : ShaderNodePlus
 		var attributeName = textureCubeResult.Code.TrimStart( "g_t" ).ToString();
 		compiler.SetAttribute( attributeName, texture );
 
-		return new NodeResult( ResultType.Vector4, compiler.TextureSampleCube( 
+		return new NodeResult( ResultType.Vector4, compiler.TextureSampleCube(
 			textureGlobal, samplerGlobal, coords.IsValid ? coords.Cast( 3 ) : ViewDirection.Result.Invoke( compiler ).Code ) );
 	};
 

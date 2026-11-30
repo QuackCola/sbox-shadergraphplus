@@ -659,9 +659,9 @@ public class MainWindow : DockWindow
 		}
 
 		var resultNode = _graph.Nodes.OfType<BaseResult>().FirstOrDefault();
-		var compiler = new GraphCompiler( _graph, _shaderTemplate, _registeredShaderFeatures, true ) 
-		{ 
-			Name = $"sgp_{SurfaceName( _asset?.Name ?? "untitled" )}" 
+		var compiler = new GraphCompiler( _graph, _shaderTemplate, _registeredShaderFeatures, true )
+		{
+			Name = $"sgp_{SurfaceName( _asset?.Name ?? "untitled" )}"
 		};
 		compiler.OnAttribute = OnAttribute;
 
@@ -945,10 +945,10 @@ public class MainWindow : DockWindow
 			return;
 
 		AssetSystem.FindByPath( slangPath )?.Delete();
-		
+
 		if ( System.IO.File.Exists( slangPath ) )
 			System.IO.File.Delete( slangPath );
-		
+
 		if ( System.IO.File.Exists( slangPath + "_c" ) )
 			System.IO.File.Delete( slangPath + "_c" );
 
@@ -963,7 +963,8 @@ public class MainWindow : DockWindow
 		var compiler = new GraphCompiler( _graph, _shaderTemplate, _registeredShaderFeatures, false );
 		{
 			Name = SurfaceName( _asset?.Name ?? "untitled" );
-		};
+		}
+		;
 
 		return compiler.Generate();
 	}

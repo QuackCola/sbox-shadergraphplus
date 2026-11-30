@@ -1642,7 +1642,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		sb.AppendLine( "return i;" );
 		return sb.ToString();
 	}
-	
+
 	private string GeneratePixelOutput()
 	{
 		Stage = ShaderStage.Pixel;
@@ -1652,12 +1652,12 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
 		if ( resultNode == null )
 			return null;
-		
+
 		var albedoResult = resultNode.GetAlbedoResult( this );
 		string albedo = albedoResult.Cast( GetComponentCount( typeof( Vector3 ) ) ) ?? "float3( 1.00, 1.00, 1.00 )";
 		var opacityResult = resultNode.GetOpacityResult( this );
 		string opacity = opacityResult.Cast( 1 ) ?? "1.00";
-		
+
 		return $"return float4( {albedo}, {opacity} );";
 	}
 
@@ -2092,7 +2092,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 					else if ( result.localResult.CanPreview && result.localResult.ShouldPreview && result.localResult.PreviewID != ShaderGraphPlusGlobals.GraphCompiler.NoNodePreviewID )
 					{
 						//sb.AppendLine( IndentString( $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.localResult.Cast( 4, 1.0f )};", indentLevel ) );
-					
+
 						sb.AppendLine( IsSurfaceShader
 							? $"if ( g_iStageId == {result.localResult.PreviewID} ) return PreviewStage( i, {result.Item1.Cast( 4, 1.0f )} );"
 							: $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.Item1.Cast( 4, 1.0f )};" );

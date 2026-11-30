@@ -155,8 +155,8 @@ public sealed class TransformNormal : ShaderNodePlus
 			inputNormal = toTangent ?? $"Vec3WsToTs( {inputNormal}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV} )";
 		}
 
-		return OutputSpace == OutputNormalSpace.World ? 
-		new NodeResult( ResultType.Vector3, $"TransformNormal( {inputNormal}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV} )" ) : 
+		return OutputSpace == OutputNormalSpace.World ?
+		new NodeResult( ResultType.Vector3, $"TransformNormal( {inputNormal}, {compiler.WorldNormal}, {compiler.WorldTangentU}, {compiler.WorldTangentV} )" ) :
 		new NodeResult( ResultType.Vector3, $"{inputNormal}" );
 	};
 }
@@ -706,7 +706,7 @@ public sealed class HeightToNormal : ShaderNodePlus
 	[Title( "Position" )]
 	public NodeInput WorldPos { get; set; }
 
-	[Input( typeof(Vector3 ) )]
+	[Input( typeof( Vector3 ) )]
 	[Hide]
 	public NodeInput WorldNormal { get; set; }
 

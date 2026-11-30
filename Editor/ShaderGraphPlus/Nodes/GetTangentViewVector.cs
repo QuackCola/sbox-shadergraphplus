@@ -46,10 +46,10 @@ public sealed class TangentViewVectorNode : ShaderNodePlus
 		var tangentVws = compiler.Result( TangentVWs );
 
 		var result = compiler.ResultHLSLFunction( "GetTangentViewVector",
-				$"{(worldPosition.IsValid ? worldPosition : compiler.WorldPosition )}",
-				$"{(worldNormal.IsValid ? worldNormal : compiler.WorldNormal )}",
-				$"{(tangentUws.IsValid ? tangentUws : compiler.WorldTangentU )}",
-				$"{(tangentVws.IsValid ? tangentVws : compiler.WorldTangentV )}"
+				$"{(worldPosition.IsValid ? worldPosition : compiler.WorldPosition)}",
+				$"{(worldNormal.IsValid ? worldNormal : compiler.WorldNormal)}",
+				$"{(tangentUws.IsValid ? tangentUws : compiler.WorldTangentU)}",
+				$"{(tangentVws.IsValid ? tangentVws : compiler.WorldTangentV)}"
 		);
 
 		return new NodeResult( ResultType.Vector3, $"{result}" );

@@ -66,7 +66,7 @@ public abstract class Unary : ShaderNodePlus
 			}
 		}
 
-		if ( result.IsValid && ScreenDerivative ) 
+		if ( result.IsValid && ScreenDerivative )
 			return compiler.ScreenDerivative( Op, result, DisplayInfo.For( this ).Name );
 
 
