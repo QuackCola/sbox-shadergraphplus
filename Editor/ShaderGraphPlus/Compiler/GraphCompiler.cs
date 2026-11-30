@@ -1453,6 +1453,14 @@ public sealed partial class GraphCompiler
 		var pixelGlobals = GenerateGlobals();
 		var pixelLocals = GenerateLocals();
 
+		var shaderModuleTempalte = Graph.Domain switch
+		{
+			ShaderDomain.Surface => ShaderTemplate.ToFormattableStringNew( ShaderTemplate.Module ),
+			ShaderDomain.Sky => throw new NotImplementedException( $"TODO : {Graph.Domain}" ),
+			ShaderDomain.PostProcess => throw new NotImplementedException( $"TODO : {Graph.Domain}" ),
+			_ => throw new NotImplementedException(),
+		};
+
 		return string.Format( ShaderTemplate.Module,
 			Comment( Graph.Description ),
 			IndentString( GenerateCommon(), 0 ),
@@ -1617,7 +1625,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		var opacityResult = resultNode.GetOpacityResult( this );
 		string opacity = opacityResult.Cast( 1 ) ?? "1.00";
 
-		return $"return float4( {albedo}, {opacity} );";
+		return $"float4( {albedo}, {opacity} )";
 	}
 
 	private string GenerateFeatures()
