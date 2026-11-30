@@ -86,6 +86,7 @@ public sealed partial class GraphCompiler
 		public Dictionary<string, TextureInput> TextureInputs = new();
 		public Dictionary<string, Gradient> Gradients = new();
 		public Dictionary<string, (string Options, NodeResult Result)> Parameters = new();
+		public Dictionary<string, SurfaceParameter> SurfaceParameters = new();
 		public Dictionary<string, string> Globals { get; private set; } = new();
 		public Dictionary<string, object> Attributes { get; private set; } = new();
 		public HashSet<string> Functions { get; private set; } = new();
@@ -99,12 +100,6 @@ public sealed partial class GraphCompiler
 			Functions = functions;
 		}
 	}
-
-
-	/// <summary>
-	/// Does the current graph represent a surface shader
-	/// </summary>
-	public bool IsSurfaceShader => Graph.Domain == ShaderDomain.Surface;
 
 	/// <summary>
 	/// Does the current graph represent a sky shader
@@ -517,6 +512,12 @@ public sealed partial class GraphCompiler
 		if ( CurrentResultInput == "Albedo" && !input.IsAttribute )
 		{
 			result.RepresentativeTexture = globalName;
+		}
+
+		// A surface reads a material texture as its field (an engine-bound one, and the preview's, keep g_t)
+		if ( IsSurfaceShader && IsNotPreview && !input.IsAttribute )
+		{
+			return new( FieldName( $"g_t{name}", "g_t" ).Name );
 		}
 
 		return globalName;
@@ -1243,6 +1244,14 @@ public sealed partial class GraphCompiler
 
 		parameter.Options = options.ToString().Trim();
 
+		// A surface's parameter is a field of its material struct, read by its name
+		if ( IsSurfaceShader )
+		{
+			var field = FieldName( name, prefix );
+			parameter.Result = new NodeResult( parameter.Result.ResultType, field.Name );
+			ShaderResult.SurfaceParameters[name] = new SurfaceParameter( field.Name, field.Source, attribName, value, min, max, isRange, isAttribute, ui, parameter.Result.Components );
+		}
+
 		// Avoid adding types that arnt exposed to the material editor.
 		if ( MaterialParameterTypes.Contains( value.GetType() ) )
 		{
@@ -1403,6 +1412,11 @@ public sealed partial class GraphCompiler
 			}
 		}
 
+		if ( UserShaderTemplate != null )
+		{
+			NodeErrors.Add( new DummyNode(), [$"User Shader Template are non functional in the borealis branch for now."] );
+		}
+
 		// May have already evaluated and there's errors
 		if ( Errors.Any() )
 			return null;
@@ -1413,6 +1427,8 @@ public sealed partial class GraphCompiler
 			node.PreRegister( this );
 		}
 
+		return IsSurfaceShader ? GenerateSurface() : GenerateModule();
+		/*
 		var material = GenerateMaterial();
 		var pixelOutput = GeneratePixelOutput();
 
@@ -1455,8 +1471,55 @@ public sealed partial class GraphCompiler
 			IndentString( GeneratePixelInit(), 2 ), // {14}
 			pixelOutput // {15}
 		);
+		*/
 	}
 
+	/// <summary>
+	/// A post-processing graph as a standalone module (docs/reference/borealis-standalone-modules.md): its modes declared,
+	/// each program in its <c>#if ( PROGRAM == ... )</c>, the nodes' code as they write it.
+	/// </summary>
+	private string GenerateModule()
+	{
+		var pixelOutput = GeneratePixelOutput();
+
+		// If we have any errors after evaluating, no point going further
+		if ( Errors.Any() )
+			return null;
+
+		var vertex = GenerateVertex();
+		Stage = ShaderStage.Vertex;
+		var vertexGlobals = GenerateGlobals();
+		var vertexFunctions = GenerateFunctions( VertexResult );
+		Stage = ShaderStage.Pixel;
+		var pixelGlobals = GenerateGlobals();
+		var pixelLocals = GenerateLocals();
+
+		return string.Format( ShaderTemplate.Module,
+			Comment( Graph.Description ),
+			IndentString( GenerateCommon(), 0 ),
+			vertexGlobals,
+			vertexFunctions,
+			IndentString( vertex, 1 ),
+			GenerateVertexComboRules(),
+			GeneratePixelComboRules(),
+			pixelGlobals,
+			GenerateFunctions( PixelResult ),
+			IndentString( pixelLocals, 1 ),
+			IndentString( pixelOutput, 1 )
+		);
+	}
+
+
+	/// <summary>Text as a comment's lines, for the top of the file.</summary>
+	private static string Comment( string text )
+	{
+		if ( string.IsNullOrWhiteSpace( text ) )
+			return "";
+
+		return string.Concat( text.Replace( "\r\n", "\n" ).Split( '\n' ).Select( x => $"// {x.TrimEnd()}\n" ) );
+	}
+
+	/*
 	private string GenerateMaterial()
 	{
 		Stage = ShaderStage.Pixel;
@@ -1561,6 +1624,7 @@ public sealed partial class GraphCompiler
 
 		return sb.ToString();
 	}
+	*/
 
 	private string GenerateVertex()
 	{
@@ -1570,65 +1634,31 @@ public sealed partial class GraphCompiler
 		if ( resultNode == null )
 			return null;
 
-		var positionOffsetInput = resultNode.GetPositionOffset();
-
 		var sb = new StringBuilder();
+		sb.AppendLine( @"PixelInput i;
+i.vPositionPs = float4( v.vPositionOs.xy, 0.0f, 1.0f );
+i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 
-		NodeResult result;
-
-		if ( positionOffsetInput is NodeInput connection && connection.IsValid() )
-		{
-			result = Result( connection );
-
-			if ( !Errors.Any() && result.IsValid() && !string.IsNullOrWhiteSpace( result.Code ) )
-			{
-				var componentCount = GetComponentCount( typeof( Vector3 ) );
-
-				GenerateLocalResults( ref sb, ShaderResult.Results, out _, true, 0 );
-
-				sb.AppendLine( $"i.vPositionWs.xyz += {result.Cast( componentCount )};" );
-				sb.AppendLine( "i.vPositionPs.xyzw = Position3WsToPs( i.vPositionWs.xyz );" );
-			}
-		}
-
+		sb.AppendLine( "return i;" );
 		return sb.ToString();
 	}
-
+	
 	private string GeneratePixelOutput()
 	{
 		Stage = ShaderStage.Pixel;
-
 		Subgraph = null;
 		SubgraphStack.Clear();
 
-		if ( IsPostProcessingShader || IsSkyShader || Graph.ShadingModel == ShadingModel.Unlit )
-		{
-			var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
-			if ( resultNode == null )
-				return null;
-
-			var albedoResult = resultNode.GetAlbedoResult( this );
-			string albedo = "float3( 1.0f, 1.0f, 1.0f )";
-			if ( albedoResult.IsValid )
-			{
-				albedo = albedoResult.Cast( GetComponentCount( typeof( Vector3 ) ) ) ?? "float3( 1.0f, 1.0f, 1.0f )";
-			}
-
-			var opacityResult = resultNode.GetOpacityResult( this );
-			string opacity = "1.0f";
-			if ( opacityResult.IsValid )
-			{
-				opacity = opacityResult.Cast( 1 ) ?? "1.0f";
-			}
-
-			return $"float4( {albedo}, {opacity} )";
-		}
-		else if ( Graph.ShadingModel == ShadingModel.Lit )
-		{
-			return ShaderTemplateSurface.Material_output;
-		}
-
-		return null;
+		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
+		if ( resultNode == null )
+			return null;
+		
+		var albedoResult = resultNode.GetAlbedoResult( this );
+		string albedo = albedoResult.Cast( GetComponentCount( typeof( Vector3 ) ) ) ?? "float3( 1.00, 1.00, 1.00 )";
+		var opacityResult = resultNode.GetOpacityResult( this );
+		string opacity = opacityResult.Cast( 1 ) ?? "1.00";
+		
+		return $"return float4( {albedo}, {opacity} );";
 	}
 
 	private string GenerateFeatures()
@@ -1779,11 +1809,21 @@ public sealed partial class GraphCompiler
 		return sb.ToString();
 	}
 
+	/// <summary>
+	/// A module's globals for the current stage: samplers, textures and parameters, with vfx's annotations.
+	/// </summary>
 	private string GenerateGlobals()
 	{
 		var sb = new StringBuilder();
 
 		var includes = IsVs ? VertexIncludes : PixelIncludes;
+
+		var pixelIncludes = new HashSet<string>( includes );
+		if ( IsPostProcessingShader )
+		{
+			pixelIncludes.Add( "sbox/post/functions.slangh" );
+			pixelIncludes.Add( "sbox/post/common.slangh" );
+		}
 
 		foreach ( var include in includes )
 		{
@@ -1798,6 +1838,12 @@ public sealed partial class GraphCompiler
 		foreach ( var global in ShaderResult.Globals )
 		{
 			sb.AppendLine( global.Value );
+		}
+
+		// Support for color buffer in post-process shaders
+		if ( IsPs && Graph.Domain is ShaderDomain.PostProcess )
+		{
+			sb.AppendLine( "Texture2D g_tColorBuffer < Attribute( \"ColorBuffer\" ); SrgbRead( true ); >;" );
 		}
 
 		foreach ( var feature in ShaderFeatures )
@@ -1829,22 +1875,7 @@ public sealed partial class GraphCompiler
 				if ( result.Value is Texture || result.Value == null || !ShaderAttributeTypes.Contains( result.Value.GetType() ) )
 					continue;
 
-				var typeName = result.Value switch
-				{
-					bool _ => "bool",
-					int _ => "int",
-					float _ => "float",
-					Vector2 _ => "float2",
-					Vector3 _ => "float3",
-					Vector4 _ or Color _ => "float4",
-					Float2x2 _ => "float2x2",
-					Float3x3 _ => "float3x3",
-					Float4x4 _ => "float4x4",
-					Sampler _ => "SamplerState",
-					_ => null
-				};
-
-				sb.AppendLine( $"{typeName} {result.Key} < Attribute( \"{result.Key}\" ); >;" );
+				sb.AppendLine( $"{AttributeType( result.Value )} {result.Key} < Attribute( \"{result.Key}\" ); >;" );
 			}
 
 			sb.AppendLine( "float g_flPreviewTime < Attribute( \"g_flPreviewTime\" ); >;" );
@@ -1903,20 +1934,47 @@ public sealed partial class GraphCompiler
 				}
 			}
 
-			if ( !string.IsNullOrWhiteSpace( ShaderResult.RepresentativeTexture ) )
-			{
-				sb.AppendLine( $"TextureAttribute( LightSim_DiffuseAlbedoTexture, {ShaderResult.RepresentativeTexture} )" );
-				sb.AppendLine( $"TextureAttribute( RepresentativeTexture, {ShaderResult.RepresentativeTexture} )" );
-			}
-
 			foreach ( var parameter in ShaderResult.Parameters )
 			{
 				sb.AppendLine( $"{parameter.Value.Result.TypeName} {parameter.Key} < {parameter.Value.Options} >;" );
 			}
 		}
 
+		if ( sb.Length > 0 )
+		{
+			sb.Insert( 0, "\n" );
+		}
+
 		return sb.ToString();
 	}
+
+	/*
+	/// <summary>
+	/// A sampler's declaration, its state from its annotations.
+	/// </summary>
+	private static string SamplerDeclaration( Sampler sampler, int index )
+	{
+		return $"SamplerState g_sSampler{index} < Filter( {sampler.Filter.ToString().ToUpper()} ); AddressU( {sampler.AddressU.ToString().ToUpper()} ); AddressV( {sampler.AddressV.ToString().ToUpper()} ); >;";
+	}
+	*/
+
+	/// <summary>
+	/// The shader type of a preview attribute's value.
+	/// </summary>
+	private static string AttributeType( object value ) => value switch
+	{
+		bool _ => "bool",
+		int _ => "int",
+		float _ => "float",
+		Vector2 _ => "float2",
+		Vector3 _ => "float3",
+		Vector4 _ or Color _ => "float4",
+		Float2x2 _ => "float2x2",
+		Float3x3 _ => "float3x3",
+		Float4x4 _ => "float4x4",
+		Sampler _ => "SamplerState",
+		_ => null
+	};
 
 	private string GenerateLocals( bool noPreviewOverride = false )
 	{
@@ -2033,7 +2091,11 @@ public sealed partial class GraphCompiler
 					}
 					else if ( result.localResult.CanPreview && result.localResult.ShouldPreview && result.localResult.PreviewID != ShaderGraphPlusGlobals.GraphCompiler.NoNodePreviewID )
 					{
-						sb.AppendLine( IndentString( $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.localResult.Cast( 4, 1.0f )};", indentLevel ) );
+						//sb.AppendLine( IndentString( $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.localResult.Cast( 4, 1.0f )};", indentLevel ) );
+					
+						sb.AppendLine( IsSurfaceShader
+							? $"if ( g_iStageId == {result.localResult.PreviewID} ) return PreviewStage( i, {result.Item1.Cast( 4, 1.0f )} );"
+							: $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.Item1.Cast( 4, 1.0f )};" );
 					}
 				}
 			}
@@ -2093,6 +2155,7 @@ public sealed partial class GraphCompiler
 		return sb.ToString();
 	}
 
+	/*
 	private string GeneratePixelInit()
 	{
 		Stage = ShaderStage.Pixel;
@@ -2100,6 +2163,7 @@ public sealed partial class GraphCompiler
 			return ShaderTemplateSurface.Material_init;
 		return "";
 	}
+	*/
 
 	public static string IndentString( string input, int tabCount )
 	{
