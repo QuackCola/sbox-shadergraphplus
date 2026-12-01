@@ -328,7 +328,7 @@ public sealed class CustomFunctionNode : ShaderNodePlus, BaseNodePlus.IInitializ
 			sb.AppendLine( GraphCompiler.IndentString( Code, 1 ) );
 			sb.AppendLine( "}" );
 
-			var funcName = compiler.RegisterHLSLFunction( sb.ToString(), Name, true );
+			var funcName = compiler.RegisterFunction( sb.ToString(), Name, true );
 			var funcInputs = GetFunctionInputs( compiler, out var inputErrors );
 
 			if ( inputErrors.Any() )

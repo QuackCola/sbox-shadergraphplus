@@ -136,8 +136,8 @@ float3 GerstnerWaves(float3 vWorldSpacePosition, float2 vDirection, float flWave
 		var gravityConstant = compiler.ResultOrDefault( GravityConstant, DefaultGravityConstant );
 
 
-		string func = compiler.RegisterHLSLFunction( GerstnerWaves, "GerstnerWaves" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{(worldPosition.IsValid ? worldPosition.Cast( 3 ) : compiler.WorldPosition)}, {direction}, {waveLength}, {speed}, {amplitude}, {steepness}, {numwaves}, {gravityConstant}" );
+		string func = compiler.RegisterFunction( GerstnerWaves, "GerstnerWaves" );
+		string funcCall = compiler.ResultFunction( func, $"{(worldPosition.IsValid ? worldPosition.Cast( 3 ) : compiler.WorldPosition)}, {direction}, {waveLength}, {speed}, {amplitude}, {steepness}, {numwaves}, {gravityConstant}" );
 
 		return new NodeResult( ResultType.Vector3, funcCall );
 	};

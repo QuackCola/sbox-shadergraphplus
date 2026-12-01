@@ -40,7 +40,7 @@ public sealed class BoxShapeNode : ShaderNodePlus
 		var height = compiler.ResultOrDefault( Height, DefaultHeight );
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		return new NodeResult( ResultType.Float, compiler.ResultHLSLFunction( "BoxShape", $"{coords}", $"{width}", $"{height}" ) );
+		return new NodeResult( ResultType.Float, compiler.ResultFunction( "BoxShape", $"{coords}", $"{width}", $"{height}" ) );
 	};
 
 }
@@ -84,7 +84,7 @@ public sealed class ElipseShapeNode : ShaderNodePlus
 		var height = compiler.ResultOrDefault( Height, DefaultHeight );
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		return new NodeResult( ResultType.Float, compiler.ResultHLSLFunction( "ElipseShape", $"{coords}", $"{width}", $"{height}" ) );
+		return new NodeResult( ResultType.Float, compiler.ResultFunction( "ElipseShape", $"{coords}", $"{width}", $"{height}" ) );
 	};
 
 }
@@ -138,7 +138,7 @@ public sealed class PolygonShapeNode : ShaderNodePlus
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		return new NodeResult( ResultType.Float, compiler.ResultHLSLFunction( "PolygonShape", $"{coords}", $"{sides}", $"{width}", $"{height}" ) );
+		return new NodeResult( ResultType.Float, compiler.ResultFunction( "PolygonShape", $"{coords}", $"{sides}", $"{width}", $"{height}" ) );
 	};
 
 }

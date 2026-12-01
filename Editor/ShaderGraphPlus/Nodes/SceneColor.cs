@@ -115,14 +115,14 @@ float2 MapSceneColorCoords( float2 vInput, float2 vModes )
 		}
 
 		var uvModes = $"float2( {(int)AddressU}, {(int)AddressV} )";
-		var func = compiler.RegisterHLSLFunction( MapSceneColorCoords, "MapSceneColorCoords" );
+		var func = compiler.RegisterFunction( MapSceneColorCoords, "MapSceneColorCoords" );
 
 		if ( graph.Domain is ShaderDomain.PostProcess )
 		{
 			return new NodeResult( ResultType.Vector3, $"g_tColorBuffer.Sample( g_sAniso, {(
 				inputCoords.IsValid
-				? $"{compiler.ResultHLSLFunction( func, inputCoords.Cast( 2 ), uvModes )}"
-				: $"CalculateViewportUv( {compiler.ResultHLSLFunction( func, "i.vPositionSs.xy", uvModes )} )"
+				? $"{compiler.ResultFunction( func, inputCoords.Cast( 2 ), uvModes )}"
+				: $"CalculateViewportUv( {compiler.ResultFunction( func, "i.vPositionSs.xy", uvModes )} )"
 			)} ).rgb" );
 		}
 
@@ -135,7 +135,7 @@ float2 MapSceneColorCoords( float2 vInput, float2 vModes )
 		// coordinates given (0..1 across the view)
 		var (copy, uvScale) = compiler.FrameBufferCopy();
 		var uv = inputCoords.IsValid
-			? compiler.ResultHLSLFunction( func, inputCoords.Cast( 2 ), uvModes )
+			? compiler.ResultFunction( func, inputCoords.Cast( 2 ), uvModes )
 			: compiler.ViewportUv( $"{compiler.ScreenPosition}.xy" );
 		return new NodeResult( ResultType.Vector3, $"{copy}.Sample( g_sSceneColor, ( {uv} ) * {uvScale} ).rgb" );
 	};

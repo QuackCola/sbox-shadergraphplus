@@ -175,7 +175,7 @@ public sealed partial class GraphCompiler
 		return PreviewImages.TryGetValue( name, out imagePath );
 	}
 
-	public void SetAttribute<T>( string name, T value )
+	public void SetAttribute<T>( string name, T value, bool addToAttributes = true )
 	{
 		// Dont even try to set an attribute of the type if it
 		// isnt able to be set in the first place.
@@ -187,7 +187,9 @@ public sealed partial class GraphCompiler
 		if ( !ShaderResult.Attributes.ContainsKey( name ) )
 		{
 			OnAttribute?.Invoke( name, value );
-			ShaderResult.Attributes[name] = value;
+
+			if ( addToAttributes )
+				ShaderResult.Attributes[name] = value;
 		}
 	}
 
@@ -290,7 +292,7 @@ public sealed partial class GraphCompiler
 			// Assemble the function call
 			var funcCall = mode switch
 			{
-				CustomCodeNodeMode.Generate => ResultHLSLFunction( functionName, $"{functionInputs}, {functionOutputs}" ),
+				CustomCodeNodeMode.Generate => ResultFunction( functionName, $"{functionInputs}, {functionOutputs}" ),
 				CustomCodeNodeMode.File => $"{functionName}( {string.Join( ", ", $"{functionInputs}, {functionOutputs}" )} )",
 				_ => throw new NotImplementedException( $"Unknown CustomFunction mode '{mode}'" ),
 			};
@@ -360,9 +362,27 @@ public sealed partial class GraphCompiler
 		return result.Components > 1 ? result.Cast( 1 ) : result.Code;
 	}
 
-	public string ResultHLSLFunction( string name, params string[] args )
+	/// <summary>
+	/// Include a function from the <seealso cref="ShaderFunctionLibrary"/> into the generated shader.
+	/// </summary>
+	/// <param name="name"></param>
+	public void IncludeFunction( string name )
 	{
-		if ( !GraphHLSLFunctions.HasFunction( name ) )
+		if ( !ShaderFunctionLibrary.HasFunction( name ) )
+			return;
+
+		var result = ShaderResult;
+		if ( !result.Functions.Contains( name ) )
+		{
+			result.Functions.Add( name );
+		}
+
+		return;
+	}
+
+	public string ResultFunction( string name, params string[] args )
+	{
+		if ( !ShaderFunctionLibrary.HasFunction( name ) )
 			return null;
 
 		var result = ShaderResult;
@@ -372,11 +392,11 @@ public sealed partial class GraphCompiler
 		return $"{name}( {string.Join( ", ", args )} )";
 	}
 
-	public string RegisterHLSLFunction( string code, [CallerArgumentExpression( nameof( code ) )] string functionName = "", bool overrideFunction = false )
+	public string RegisterFunction( string code, [CallerArgumentExpression( nameof( code ) )] string functionName = "", bool overrideFunction = false )
 	{
-		if ( !GraphHLSLFunctions.HasFunction( functionName ) || overrideFunction )
+		if ( !ShaderFunctionLibrary.HasFunction( functionName ) || overrideFunction )
 		{
-			GraphHLSLFunctions.RegisterFunction( functionName, code, overrideFunction );
+			ShaderFunctionLibrary.RegisterFunction( functionName, code, overrideFunction );
 		}
 
 		return functionName;
@@ -1997,7 +2017,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		var sb = new StringBuilder();
 		foreach ( var function in result.Functions )
 		{
-			if ( GraphHLSLFunctions.TryGetFunction( function, out var code ) )
+			if ( ShaderFunctionLibrary.TryGetFunction( function, out var code ) )
 			{
 				sb.AppendLine();
 				sb.Append( code );

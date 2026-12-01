@@ -169,7 +169,7 @@ public sealed class SampleTexture2DNode : Texture2DSamplerBase
 		var samplerGlobal = compiler.ResultSamplerOrDefault( SamplerInput, SamplerState );
 
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
-		compiler.SetAttribute( attributeName, texture );
+		compiler.SetAttribute( attributeName, texture, false );
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
@@ -260,7 +260,7 @@ public sealed class SampleTexture2DLodNode : Texture2DSamplerBase
 		var lodLevel = compiler.ResultOrDefault( LODInput, LODLevel );
 
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
-		compiler.SetAttribute( attributeName, texture );
+		compiler.SetAttribute( attributeName, texture, false );
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
@@ -360,7 +360,7 @@ public sealed class SampleTexture2DGradientNode : Texture2DSamplerBase
 		var ddy = compiler.ResultOrDefault( DDYInput, DDY );
 
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
-		compiler.SetAttribute( attributeName, texture );
+		compiler.SetAttribute( attributeName, texture, false );
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
@@ -486,9 +486,9 @@ public sealed class SampleTexture2DTriplanarNode : Texture2DSamplerBase
 		var blendScalar = GraphCompiler.EmitScalarFloat( blendfactor, DefaultBlendFactor );
 
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
-		compiler.SetAttribute( attributeName, texture );
+		compiler.SetAttribute( attributeName, texture, false );
 
-		var result = compiler.ResultHLSLFunction( "TexTriplanar_Color",
+		var result = compiler.ResultFunction( "TexTriplanar_Color",
 			textureGlobal,
 			samplerGlobal,
 			coords.IsValid ? coords.Cast( 3 ) : $"( {compiler.WorldPosition} ) / 39.3701",
@@ -628,9 +628,9 @@ public sealed class SampleTexture2DNormalMapTriplanarNode : Texture2DSamplerBase
 		var blendScalar = GraphCompiler.EmitScalarFloat( blendfactor, DefaultBlendFactor );
 
 		var attributeName = texture2DResult.Code.TrimStart( "g_t" ).ToString();
-		compiler.SetAttribute( attributeName, texture );
+		compiler.SetAttribute( attributeName, texture, false );
 
-		var result = compiler.ResultHLSLFunction( "TexTriplanar_Normal",
+		var result = compiler.ResultFunction( "TexTriplanar_Normal",
 			textureGlobal,
 			samplerGlobal,
 			coords.IsValid ? coords.Cast( 3 ) : $"( {compiler.WorldPosition} ) / 39.3701",
@@ -793,7 +793,7 @@ public sealed class SampleTextureCubeNode : ShaderNodePlus
 		var samplerGlobal = compiler.ResultSamplerOrDefault( SamplerInput, SamplerState );
 
 		var attributeName = textureCubeResult.Code.TrimStart( "g_t" ).ToString();
-		compiler.SetAttribute( attributeName, texture );
+		compiler.SetAttribute( attributeName, texture, false );
 
 		return new NodeResult( ResultType.Vector4, compiler.TextureSampleCube(
 			textureGlobal, samplerGlobal, coords.IsValid ? coords.Cast( 3 ) : ViewDirection.Result.Invoke( compiler ).Code ) );

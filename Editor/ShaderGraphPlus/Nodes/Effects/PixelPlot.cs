@@ -89,8 +89,8 @@ float4 PixelPlot( in Texture2D vColorTex, in SamplerState sSampler, float2 vUv ,
 			return NodeResult.Error( $"Input to TexObject is not a texture object!" );
 		}
 
-		string func = compiler.RegisterHLSLFunction( PixelPlot, "PixelPlot" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{textureResult}, {samplerResult}, {(coordsResult.IsValid ? $"{coordsResult.Cast( 2 )}" : compiler.Uv)}, {gridResult}, {boarderThicknessResult}" );
+		string func = compiler.RegisterFunction( PixelPlot, "PixelPlot" );
+		string funcCall = compiler.ResultFunction( func, $"{textureResult}, {samplerResult}, {(coordsResult.IsValid ? $"{coordsResult.Cast( 2 )}" : compiler.Uv)}, {gridResult}, {boarderThicknessResult}" );
 
 		return new NodeResult( ResultType.Vector4, funcCall );
 	};

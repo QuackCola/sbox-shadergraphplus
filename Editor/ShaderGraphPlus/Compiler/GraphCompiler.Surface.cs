@@ -219,6 +219,24 @@ public sealed partial class GraphCompiler
 	/// </summary>
 	public string CameraToPosition( string position ) => IsSurfaceShader ? $"normalize( ( {position} ) - {CameraPosition} )" : $"CalculateCameraToPositionDirWs( {position} )";
 
+
+	/// <summary>
+	/// The tangent view vector.
+	/// </summary>
+	public string TangentViewVector( string position, string worldNormal, string worldTangentU, string worldTangentV )
+	{
+		// 'GetTangentViewVector' uses 'Vec3WsToTs' but the engine dosent provide it.
+		// Include our own copy.
+		if ( IsSurfaceShader )
+			IncludeFunction( "Vec3WsToTs" );
+
+		return ResultFunction( "GetTangentViewVector",
+		position,
+		worldNormal,
+		worldTangentU,
+		worldTangentV );
+	}
+
 	/// <summary>
 	/// The depth buffer's value at a pixel position; null in a surface's vertex stage.
 	/// </summary>
@@ -379,7 +397,7 @@ public sealed partial class GraphCompiler
 		var functions = new StringBuilder();
 		foreach ( var function in PixelResult.Functions.Concat( VertexResult.Functions ).Distinct() )
 		{
-			if ( GraphHLSLFunctions.TryGetFunction( function, out var code ) )
+			if ( ShaderFunctionLibrary.TryGetFunction( function, out var code ) )
 				functions.Append( ShaderTemplate.ForSurface( code, IsPreview ) );
 		}
 

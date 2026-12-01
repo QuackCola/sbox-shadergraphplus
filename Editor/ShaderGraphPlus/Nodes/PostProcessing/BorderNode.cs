@@ -45,8 +45,8 @@ float Border( float2 vUV , float flWarpAmount )
 		var coords = compiler.Result( ScreenUVInput );
 		var warpamount = compiler.ResultOrDefault( WarpAmountInput, DefaultWarpAmount );
 
-		string func = compiler.RegisterHLSLFunction( Border, "Border" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {warpamount}" );
+		string func = compiler.RegisterFunction( Border, "Border" );
+		string funcCall = compiler.ResultFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {warpamount}" );
 
 		return new NodeResult( ResultType.Float, funcCall );
 	};

@@ -44,8 +44,8 @@ float2 ScreenWarp( float2 vUV , float flWarpAmount )
 		var coords = compiler.Result( ScreenUVInput );
 		var warpamount = compiler.ResultOrDefault( WarpAmountInput, DefaultWarpAmount );
 
-		string func = compiler.RegisterHLSLFunction( ScreenWarp, "Warp" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {warpamount}" );
+		string func = compiler.RegisterFunction( ScreenWarp, "Warp" );
+		string funcCall = compiler.ResultFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {warpamount}" );
 
 		return new NodeResult( ResultType.Vector2, funcCall );
 	};

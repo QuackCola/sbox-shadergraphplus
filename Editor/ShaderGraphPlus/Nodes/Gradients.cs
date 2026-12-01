@@ -58,7 +58,7 @@ public sealed class RoundGradientNode : ShaderNodePlus
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		return new NodeResult( ResultType.Float, compiler.ResultHLSLFunction( "RoundGradient", $"{coords}",
+		return new NodeResult( ResultType.Float, compiler.ResultFunction( "RoundGradient", $"{coords}",
 			$"{center}", $"{radius}", $"{density}", $"{invert}"
 		) );
 	};

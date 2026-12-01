@@ -2,7 +2,7 @@ using Editor;
 
 namespace ShaderGraphPlus;
 
-public static class GraphHLSLFunctions
+public static class ShaderFunctionLibrary
 {
 	[Function( "ColorBurn_blend" )]
 	public static string ColorBurn_blend => @"
@@ -643,11 +643,22 @@ float3 Vec3OsToTs( float3 vVectorOs, float3 vNormalOs, float3 vTangentUOs, float
 }
 ";
 
+	[Function( "Vec3WsToTs" )]
+	public static string Vec3WsToTs => @"
+float3 Vec3WsToTs( float3 vVectorWs, float3 vNormalWs, float3 vTangentUWs, float3 vTangentVWs )
+{
+	float3 vVectorTs;
+	vVectorTs.x = dot( vVectorWs.xyz, vTangentUWs.xyz );
+	vVectorTs.y = dot( vVectorWs.xyz, vTangentVWs.xyz );
+	vVectorTs.z = dot( vVectorWs.xyz, vNormalWs.xyz );
+	return vVectorTs.xyz;
+}
+";
+
 	[Function( "GetTangentViewVector" )]
 	public static string GetTangentViewVector => @"
-float3 GetTangentViewVector( float3 vPosition, float3 vNormalWs, float3 vTangentUWs, float3 vTangentVWs )
+float3 GetTangentViewVector( float3 vCameraToPositionDirWs, float3 vNormalWs, float3 vTangentUWs, float3 vTangentVWs )
 {
-	float3 vCameraToPositionDirWs = CalculateCameraToPositionDirWs( vPosition.xyz );
 	vNormalWs = normalize( vNormalWs.xyz );
 	float3 vTangentViewVector = Vec3WsToTs( vCameraToPositionDirWs.xyz, vNormalWs.xyz, vTangentUWs.xyz, vTangentVWs.xyz );
 	
@@ -774,7 +785,7 @@ float2 CurveRemapUV( float2 vUV, float2 vCurvature )
 		return true;
 	}
 
-	static GraphHLSLFunctions()
+	static ShaderFunctionLibrary()
 	{
 		CreateFunctions();
 	}
@@ -783,7 +794,7 @@ float2 CurveRemapUV( float2 vUV, float2 vCurvature )
 	private static void CreateFunctions()
 	{
 		Functions = new Dictionary<string, string>();
-		var properties = typeof( GraphHLSLFunctions ).GetProperties( BindingFlags.Public | BindingFlags.Static );
+		var properties = typeof( ShaderFunctionLibrary ).GetProperties( BindingFlags.Public | BindingFlags.Static );
 
 		foreach ( var property in properties )
 		{

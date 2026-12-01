@@ -12,7 +12,7 @@ public sealed class TangentViewVectorNode : ShaderNodePlus
 
 	[Title( "Position" ), Hide]
 	[Input( typeof( Vector3 ) )]
-	public NodeInput WorldSpacePosition { get; set; }
+	public NodeInput WorldPosition { get; set; }
 
 	[Title( "Normal" ), Hide]
 	[Input( typeof( Vector3 ) )]
@@ -40,13 +40,13 @@ public sealed class TangentViewVectorNode : ShaderNodePlus
 			return NodeResult.Error( $"You cannot use `{DisplayInfo.Name}` nodes with post-processing shaders." );
 		}
 
-		var worldPosition = compiler.Result( WorldSpacePosition );
+		var worldPosition = compiler.Result( WorldPosition );
 		var worldNormal = compiler.Result( WorldNormal );
 		var tangentUws = compiler.Result( TangentUWs );
 		var tangentVws = compiler.Result( TangentVWs );
 
-		var result = compiler.ResultHLSLFunction( "GetTangentViewVector",
-				$"{(worldPosition.IsValid ? worldPosition : compiler.WorldPosition)}",
+		var result = compiler.TangentViewVector(
+				compiler.CameraToPosition( worldPosition.IsValid ? worldPosition.Code : compiler.WorldPosition ),
 				$"{(worldNormal.IsValid ? worldNormal : compiler.WorldNormal)}",
 				$"{(tangentUws.IsValid ? tangentUws : compiler.WorldTangentU)}",
 				$"{(tangentVws.IsValid ? tangentVws : compiler.WorldTangentV)}"

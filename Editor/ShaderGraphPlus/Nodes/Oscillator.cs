@@ -62,8 +62,8 @@ float Oscillator( float flTime, float flFrequency, float flPhase, float flStreng
 		var phaseResult = compiler.ResultOrDefault( Phase, DefaultPhase );
 		var strengthResult = compiler.ResultOrDefault( Strength, DefaultStrength );
 
-		var func = compiler.RegisterHLSLFunction( Oscillator, "Oscillator" );
-		var funcCall = compiler.ResultHLSLFunction( func, $"{(Time.IsValid() ? timeResult.Code : "g_flTime")}, {frequencyResult}, {phaseResult}, {strengthResult}" );
+		var func = compiler.RegisterFunction( Oscillator, "Oscillator" );
+		var funcCall = compiler.ResultFunction( func, $"{(Time.IsValid() ? timeResult.Code : "g_flTime")}, {frequencyResult}, {phaseResult}, {strengthResult}" );
 
 		return new NodeResult( ResultType.Float, funcCall );
 	};

@@ -60,8 +60,8 @@ float2 UVRotation( float2 vUv, float2 vRotationCenter, float flRotation )
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		string func = compiler.RegisterHLSLFunction( UVRotation, "UVRotation" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{coords}, {rotationcenter}, {rotation}" );
+		string func = compiler.RegisterFunction( UVRotation, "UVRotation" );
+		string funcCall = compiler.ResultFunction( func, $"{coords}, {rotationcenter}, {rotation}" );
 
 		return new NodeResult( ResultType.Vector2, funcCall );
 	};
@@ -169,8 +169,8 @@ float2 UVScaleByPoint( float2 vUv, float flCenter, float2 flScale )
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		string func = compiler.RegisterHLSLFunction( UVScaleByPoint, "UVScaleByPoint" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{coords}, {center}, {scale}" );
+		string func = compiler.RegisterFunction( UVScaleByPoint, "UVScaleByPoint" );
+		string funcCall = compiler.ResultFunction( func, $"{coords}, {center}, {scale}" );
 
 		return new NodeResult( ResultType.Vector2, funcCall );
 	};
@@ -261,7 +261,7 @@ public class UVCurveRemapNode : ShaderNodePlus
 		var coords = compiler.Result( ScreenUVInput );
 		var curvature = compiler.ResultOrDefault( CurvatureInput, DefaultCurvature );
 
-		var funcCall = compiler.ResultHLSLFunction( "CurveRemapUV", $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {curvature}" );
+		var funcCall = compiler.ResultFunction( "CurveRemapUV", $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {curvature}" );
 
 		return new NodeResult( ResultType.Vector2, funcCall );
 
@@ -402,8 +402,8 @@ float2 FlipBook( float2 vUV, float flWidth, float flHeight, int nTileIndex, bool
 
 		var coords = inputCoords.IsValid ? $"{inputCoords.Cast( 2 )}" : compiler.Uv;
 
-		string func = compiler.RegisterHLSLFunction( FlipBook, "FlipBook" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{coords}, {width}, {height}, {tileindex}, {invertX}, {invertY}" );
+		string func = compiler.RegisterFunction( FlipBook, "FlipBook" );
+		string funcCall = compiler.ResultFunction( func, $"{coords}, {width}, {height}, {tileindex}, {invertX}, {invertY}" );
 
 		return new NodeResult( ResultType.Vector2, funcCall );
 	};

@@ -50,8 +50,8 @@ float Vignette( float2 vUV , float flVignetteIntensity, float flVignetteOpacity 
 		var vignetteintensity = compiler.ResultOrDefault( VignetteIntensityInput, DefaultVignetteIntensity );
 		var vignetteopacity = compiler.ResultOrDefault( VignetteOpacityInput, DefaultVignetteOpacity );
 
-		string func = compiler.RegisterHLSLFunction( Vignette, "Vignette" );
-		string funcCall = compiler.ResultHLSLFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {vignetteintensity}, {vignetteopacity}" );
+		string func = compiler.RegisterFunction( Vignette, "Vignette" );
+		string funcCall = compiler.ResultFunction( func, $"{(coords.IsValid ? $"{coords.Cast( 2 )}" : $"{compiler.ScreenPosition} / g_vRenderTargetSize")}, {vignetteintensity}, {vignetteopacity}" );
 
 		return new NodeResult( ResultType.Float, funcCall );
 	};
