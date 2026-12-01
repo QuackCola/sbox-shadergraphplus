@@ -369,7 +369,11 @@ public sealed partial class GraphCompiler
 	public void IncludeFunction( string name )
 	{
 		if ( !ShaderFunctionLibrary.HasFunction( name ) )
+		{
+			SGPLogger.Error( $"Could not find function with name '{name}'" );
 			return;
+		}
+			
 
 		var result = ShaderResult;
 		if ( !result.Functions.Contains( name ) )
