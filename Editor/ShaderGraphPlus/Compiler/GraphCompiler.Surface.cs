@@ -412,8 +412,8 @@ public sealed partial class GraphCompiler
 
 		foreach ( var sampler in PixelResult.SamplerStates )
 		{
-			sb.Append( $"SamplerState g_s{sampler.Key} <" )
-				  .Append( $" Filter( {sampler.Value.Filter.ToString().ToUpper()} );" )
+			sb.Append( $"SamplerState g_s{sampler.Key} " )
+				  .Append( $" < Filter( {sampler.Value.Filter.ToString().ToUpper()} );" )
 				  .Append( $" AddressU( {sampler.Value.AddressModeU.ToString().ToUpper()} );" )
 				  .Append( $" AddressV( {sampler.Value.AddressModeV.ToString().ToUpper()} );" )
 				  .Append( $" AddressW( {sampler.Value.AddressModeW.ToString().ToUpper()} );" )
@@ -421,13 +421,13 @@ public sealed partial class GraphCompiler
 				  .AppendLine();
 		}
 
-		// The vertex stage's samplers have their own numbers in its code: a module global each, under another name
+		// The vertex stage's samplers have their own names in its code: a module global each, under another name
 		if ( VertexResult.SamplerStates.Count > 0 )
 		{
 			foreach ( var sampler in VertexResult.SamplerStates )
 			{
-				sb.Append( $"SamplerState g_s{sampler.Key} <".Replace( $"g_s{sampler.Key} ", $"g_s{sampler.Key}_VertexSampler " ) )
-					  .Append( $" Filter( {sampler.Value.Filter.ToString().ToUpper()} );" )
+				sb.Append( $"SamplerState g_s{sampler.Key}_VertexSampler " )
+					  .Append( $" < Filter( {sampler.Value.Filter.ToString().ToUpper()} );" )
 					  .Append( $" AddressU( {sampler.Value.AddressModeU.ToString().ToUpper()} );" )
 					  .Append( $" AddressV( {sampler.Value.AddressModeV.ToString().ToUpper()} );" )
 					  .Append( $" AddressW( {sampler.Value.AddressModeW.ToString().ToUpper()} );" )
