@@ -10,7 +10,7 @@ namespace ShaderGraphPlus;
 
 /// <summary>
 /// A graph of the surface domain compiles to a Slang surface (docs/reference/borealis-slang-materials.md): one
-/// <c>[Material]</c> struct whose <c>Evaluate</c> is the graph's pixel stage, its parameters and textures the struct's fields,
+/// <c>[Surface]</c> struct whose <c>Evaluate</c> is the graph's pixel stage, its parameters and textures the struct's fields,
 /// lit and drawn in every pass by the engine. A position offset moves vertices in world space (an
 /// <c>IInterpolatedVertexSurface</c>'s <c>Displace</c>), and the per-vertex values the pixel stage reads that the engine
 /// doesn't hand a surface (the mesh's vertex colour, object-space position and tangent frame) are its <c>Varyings</c>.
@@ -89,7 +89,7 @@ public sealed partial class GraphCompiler
 	private string Vary( VaryingUse use, string field )
 	{
 		Varyings |= use;
-		return $"o.{field}";
+		return IsVs ? $"o.{field}" : $"i.Varyings.{field}";
 	}
 
 	/// <summary>
@@ -146,7 +146,7 @@ public sealed partial class GraphCompiler
 	/// <summary>
 	/// The object's tint (white in a surface's vertex stage).
 	/// </summary>
-	public string Tint => IsSurfaceShader ? (IsVs ? "float4( 1, 1, 1, 1 )" : "i.Color") : "i.vTintColor";
+	public string Tint => IsSurfaceShader ? (IsVs ? "float4( 1, 1, 1, 1 )" : "i.VertexTint") : "i.vTintColor";
 
 	/// <summary>
 	/// Whether the pixel is on a front face (false in a vertex stage).
@@ -350,10 +350,13 @@ public sealed partial class GraphCompiler
 		_ => [0],
 	};
 
-	private static string DefaultAttribute( object value )
+	private static string Initializer( string type, object value )
 	{
 		var components = Components( value );
-		return components.Length == 1 ? $"Default( {Floats( components )} )" : $"Default{components.Length}( {Floats( components )} )";
+		if ( type == "bool" ) return components[0] != 0 ? "true" : "false";
+		if ( type == "float" ) return Number( components[0] );
+		var count = type[^1] - '0';
+		return $"{type}( {Floats( [.. Enumerable.Range( 0, count ).Select( i => i < components.Length ? components[i] : 0 )] )} )";
 	}
 
 	private static string Quote( string text ) => (text ?? "").Replace( "\\", "\\\\" ).Replace( "\"", "\\\"" );
@@ -390,8 +393,9 @@ public sealed partial class GraphCompiler
 		var sb = new StringBuilder();
 		sb.Append( $"// {type}: a surface ShaderGraph generated from its graph. Edit the graph, not this file: saving the graph writes it again.\n" );
 		sb.Append( Comment( Graph.Description ) );
-		sb.Append( "import sbox.surface;\n" );
+		sb.Append( "import sbox.surface.v1;\n" );
 		sb.Append( "#include \"sbox/procedural.slangh\"\n" );
+		sb.Append( $"#include \"common/gradient.slangh\"\n" );
 
 		// Functions, once each, then samplers
 		var functions = new StringBuilder();
@@ -405,8 +409,6 @@ public sealed partial class GraphCompiler
 
 		var samplers = PixelResult.SamplerStates.Count > 0 || VertexResult.SamplerStates.Count > 0;
 		if ( samplers ) sb.Append( '\n' );
-		//for ( int i = 0; i < PixelResult.SamplerStates.Count; ++i ) 
-		//	sb.AppendLine( SamplerDeclaration( PixelResult.SamplerStates[i], i ) );
 
 		foreach ( var sampler in PixelResult.SamplerStates )
 		{
@@ -422,12 +424,9 @@ public sealed partial class GraphCompiler
 		// The vertex stage's samplers have their own numbers in its code: a module global each, under another name
 		if ( VertexResult.SamplerStates.Count > 0 )
 		{
-			//for ( int i = 0; i < VertexResult.SamplerStates.Count; ++i )
-			//	sb.AppendLine( SamplerDeclaration( VertexResult.SamplerStates[i], i ).Replace( $"g_sSampler{i} ", $"g_sVertexSampler{i} " ) );
-
 			foreach ( var sampler in VertexResult.SamplerStates )
 			{
-				sb.Append( $"SamplerState g_s{sampler.Key} <".Replace( $"g_s{sampler.Key} ", $"g_sVertexSampler{sampler.Key} " ) )
+				sb.Append( $"SamplerState g_s{sampler.Key} <".Replace( $"g_s{sampler.Key} ", $"g_s{sampler.Key}_VertexSampler " ) )
 					  .Append( $" Filter( {sampler.Value.Filter.ToString().ToUpper()} );" )
 					  .Append( $" AddressU( {sampler.Value.AddressModeU.ToString().ToUpper()} );" )
 					  .Append( $" AddressV( {sampler.Value.AddressModeV.ToString().ToUpper()} );" )
@@ -448,36 +447,32 @@ public sealed partial class GraphCompiler
 
 		if ( interpolated )
 		{
-			sb.Append( $"\n/// What the graph reads per vertex that the engine doesn't hand a surface: the mesh's colour, and what Displace sets (on semantics no mesh has, so they read zeros first)\n" );
+			sb.Append( $"\n/// What the graph reads per vertex that the engine doesn't hand a surface: the mesh's colour (its stream), and what Vertex sets\n" );
 			sb.Append( $"public struct {varyings}\n{{\n" );
 			if ( Varyings.HasFlag( VaryingUse.Color ) || Varyings == VaryingUse.None ) sb.Append( "\tpublic float4 Color : COLOR0;\n" );
-			if ( Varyings.HasFlag( VaryingUse.PositionOs ) ) sb.Append( "\tpublic float3 PositionOs : BINORMAL0;\n" );
-			if ( Varyings.HasFlag( VaryingUse.NormalOs ) ) sb.Append( "\tpublic float3 NormalOs : BINORMAL1;\n" );
-			if ( Varyings.HasFlag( VaryingUse.TangentOs ) ) sb.Append( "\tpublic float4 TangentOs : BINORMAL2;\n" );
+			if ( Varyings.HasFlag( VaryingUse.PositionOs ) ) sb.Append( "\tpublic float3 PositionOs;\n" );
+			if ( Varyings.HasFlag( VaryingUse.NormalOs ) ) sb.Append( "\tpublic float3 NormalOs;\n" );
+			if ( Varyings.HasFlag( VaryingUse.TangentOs ) ) sb.Append( "\tpublic float4 TangentOs;\n" );
 			sb.Append( "}\n" );
 		}
 
-
 		// The struct: how it draws, its vertex inputs and attributes
-		var attributes = new List<string> { "Material" };
-		if ( Graph.BlendMode == BlendMode.Translucent ) attributes.Add( "Blend( \"Alpha\" )" );
+		// Legacy: the graph's .vmat names (Source, its features) as the material compiler has always read them
+		var attributes = new List<string> { "Surface", "Legacy" };
+		if ( Graph.BlendMode == BlendMode.Translucent ) attributes.Add( "Blend( BlendMode.Alpha )" );
 		if ( Graph.BlendMode == BlendMode.Masked ) attributes.Add( "AlphaTest" );
-		attributes.Add( "Features( \"Common\" )" );
-		attributes.Add( Varyings.HasFlag( VaryingUse.Color ) || (interpolated && Varyings == VaryingUse.None) ? "Vertex( \"Common, SecondaryUv, Color\" )" : "Vertex( \"Common, SecondaryUv\" )" );
+		attributes.Add( "Stream( Stream.SecondaryUv )" );
+		if ( Varyings.HasFlag( VaryingUse.Color ) || (interpolated && Varyings == VaryingUse.None) ) attributes.Add( "Stream( Stream.Color )" );
 		attributes.Add( "AttributeExpression( \"renderbackfaces\", \"RenderBackfaces\" )" );
 		if ( Graph.BlendMode == BlendMode.Translucent ) attributes.Add( "Attribute( \"translucent\" )" );
 		if ( UsesFrameBufferCopy ) attributes.Add( "Attribute( \"bWantsFBCopyTexture\" )" );
 		if ( UsesScreenDerivatives ) attributes.Add( "Attribute( \"ScreenDerivatives\" )" );
 
-		var interfaces = lit
-			? (interpolated ? "IInterpolatedVertexSurface" : "ISurface")
-			: (interpolated ? "IInterpolatedVertexSurface, IInterpolatedCombinerSurface" : "ICombinerSurface");
-
 		sb.Append( $"\n[{string.Join( ", ", attributes )}]\n" );
-		sb.Append( $"public struct {type} : {interfaces}\n{{\n" );
-		sb.Append( "\t[Group( \"Rendering\" ), Feature( \"F_RENDER_BACKFACES\" ), RenderState( \"TwoSided\" )] bool RenderBackfaces;\n" );
+		sb.Append( $"public struct {type} : ISurface\n{{\n" );
+		sb.Append( "\t[Group( \"Rendering\" ), Feature( \"F_RENDER_BACKFACES\" ), TwoSided] bool RenderBackfaces;\n" );
 		if ( Graph.BlendMode == BlendMode.Masked )
-			sb.Append( "\t[Group( \"Translucent\" ), Default( 0.5 ), Range( 0.01, 0.99 )] float AlphaTestReference;\n" );
+			sb.Append( "\t[Group( \"Translucent\" ), Range( 0.01, 0.99 )] float AlphaTestReference = 0.5;\n" );
 
 		sb.Append( GenerateFields() );
 
@@ -485,18 +480,18 @@ public sealed partial class GraphCompiler
 
 		// Evaluate: the pixel stage
 		sb.Append( '\n' );
-		sb.Append( interpolated ? $"\tpublic Material Evaluate( SurfaceInput i, {varyings} o )\n\t{{\n" : "\tpublic Material Evaluate( SurfaceInput i )\n\t{\n" );
+		sb.Append( interpolated ? "\tpublic void Evaluate( SurfaceInput<Varyings> i, inout SurfaceOutput o )\n\t{\n" : "\tpublic void Evaluate( SurfaceInput i, inout SurfaceOutput o )\n\t{\n" );
 		sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
 		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "" );
 		sb.Append( IndentString( material.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
 		if ( Graph.BlendMode == BlendMode.Masked ) sb.Append( "\t\tm.AlphaTestReference = AlphaTestReference;\n" );
-		sb.Append( "\t\treturn m;\n\t}\n" );
+		sb.Append( "\t\to = m;\n\t}\n" );
 
 		if ( IsPreview )
 		{
 			// The preview's selected node: its value drawn as it is, through emission on a black surface when lit
-			sb.Append( "\n\tstatic Material PreviewStage( SurfaceInput i, float4 value )\n\t{\n" );
-			sb.Append( "\t\tMaterial m = Material.Init( i );\n" );
+			sb.Append( "\n\tstatic SurfaceOutput PreviewStage<V>( SurfaceInput<V> i, float4 value )\n\t{\n" );
+			sb.Append( "\t\tSurfaceOutput m = SurfaceOutput.For( i );\n" );
 			sb.Append( lit
 				? "\t\tm.Albedo = 0;\n\t\tm.Emission = value.rgb;\n\t\tm.Roughness = 1;\n\t\tm.AmbientOcclusion = 0;\n"
 				: "\t\tm.Albedo = value.rgb;\n\t\tm.Unlit = true;\n\t\tm.Fog = false;\n" );
@@ -505,13 +500,12 @@ public sealed partial class GraphCompiler
 
 		if ( interpolated )
 		{
-			sb.Append( $"\n\tpublic {varyings} Vertex( {varyings} o )\n\t{{\n\t\treturn o;\n\t}}\n" );
-			sb.Append( $"\n\tpublic {varyings} Displace( inout WorldVertexInput v, {varyings} o )\n\t{{\n" );
+			sb.Append( "\n\tpublic void Vertex( inout WorldVertexInput v, inout Varyings o )\n\t{\n" );
 			if ( Varyings.HasFlag( VaryingUse.PositionOs ) ) sb.Append( "\t\to.PositionOs = v.ObjectPosition;\n" );
 			if ( Varyings.HasFlag( VaryingUse.NormalOs ) ) sb.Append( "\t\to.NormalOs = v.ObjectNormal;\n" );
 			if ( Varyings.HasFlag( VaryingUse.TangentOs ) ) sb.Append( "\t\to.TangentOs = v.ObjectTangent;\n" );
 			if ( displace is not null ) sb.Append( IndentString( displace.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
-			sb.Append( "\t\treturn o;\n\t}\n" );
+			sb.Append( "\t}\n" );
 		}
 
 		sb.Append( "}\n" );
@@ -533,7 +527,7 @@ public sealed partial class GraphCompiler
 		CurrentResultInput = null;
 		var opacity = resultNode.GetOpacityResult( this ).Cast( 1 ) ?? "1.0";
 
-		return $"Material m = Material.Init( i );\nm.Albedo = {albedo};\nm.Opacity = {opacity};\nm.Metalness = 0;\nm.Unlit = true;\nm.Fog = false;\n";
+		return $"SurfaceOutput m = o;\nm.Albedo = {albedo};\nm.Opacity = {opacity};\nm.Metalness = 0;\nm.Unlit = true;\nm.Fog = false;\n";
 	}
 
 	/// <summary>
@@ -666,8 +660,10 @@ public sealed partial class GraphCompiler
 
 		// The vertex stage's samplers are its own
 		var code = sb.ToString();
-		for ( int i = VertexResult.SamplerStates.Count - 1; i >= 0; --i )
-			code = code.Replace( $"g_sSampler{i}", $"g_sVertexSampler{i}" );
+		foreach ( var sampler in VertexResult.SamplerStates )
+		{
+			code = code.Replace( $"g_s{sampler.Key}", $"g_s{sampler.Key}_VertexSampler" );
+		}
 
 		return code;
 	}
@@ -692,7 +688,7 @@ public sealed partial class GraphCompiler
 				if ( IsPreview || input.IsAttribute )
 				{
 					if ( declared.Add( $"g_t{id}" ) )
-						sb.Append( $"\t[Engine( \"{id}\" ){(IsPreview && input.SrgbRead ? ", Srgb" : "")}] {type} g_t{id};\n" );
+						sb.Append( $"\t[DrawAttribute( \"{id}\" ){(IsPreview && input.SrgbRead ? ", Srgb" : "")}] {type} g_t{id};\n" );
 					continue;
 				}
 
@@ -724,14 +720,13 @@ public sealed partial class GraphCompiler
 				var type = parameter.Components switch { 0 => "bool", 1 => "float", var n => $"float{n}" };
 				if ( parameter.IsAttribute )
 				{
-					sb.Append( $"\t[Engine( \"{Quote( parameter.Attribute )}\" ), {DefaultAttribute( parameter.Value )}] {type} {parameter.Field};\n" );
+					sb.Append( $"\t[DrawAttribute( \"{Quote( parameter.Attribute )}\" )] {type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
 					continue;
 				}
 
 				var attributes = new List<string> { $"Group( \"{Quote( parameter.UI.UIGroup )}\" )" };
 				if ( parameter.Source is not null ) attributes.Add( $"Source( \"{parameter.Source}\" )" );
 				if ( parameter.Value is Color ) attributes.Add( "Color" );
-				attributes.Add( DefaultAttribute( parameter.Value ) );
 				if ( parameter.IsRange && parameter.Components > 0 )
 				{
 					// A field's range is one for all its components
@@ -740,7 +735,7 @@ public sealed partial class GraphCompiler
 					attributes.Add( $"Range( {Number( min )}, {Number( max )} )" );
 				}
 
-				sb.Append( $"\t[{string.Join( ", ", attributes )}] {type} {parameter.Field};\n" );
+				sb.Append( $"\t[{string.Join( ", ", attributes )}] {type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
 			}
 
 			// The preview's values, bound by attribute so it changes them without compiling
@@ -749,15 +744,15 @@ public sealed partial class GraphCompiler
 				foreach ( var (name, value) in result.Attributes )
 				{
 					if ( declared.Add( name ) )
-						sb.Append( $"\t[Engine( \"{name}\" )] {AttributeType( value )} {name};\n" );
+						sb.Append( $"\t[DrawAttribute( \"{name}\" )] {AttributeType( value )} {name};\n" );
 				}
 			}
 		}
 
 		if ( IsPreview )
 		{
-			sb.Append( "\t[Engine( \"g_flPreviewTime\" )] float g_flPreviewTime;\n" );
-			sb.Append( "\t[Engine( \"g_iStageId\" )] int g_iStageId;\n" );
+			sb.Append( "\t[DrawAttribute( \"g_flPreviewTime\" )] float g_flPreviewTime;\n" );
+			sb.Append( "\t[DrawAttribute( \"g_iStageId\" )] int g_iStageId;\n" );
 		}
 
 		return sb.Length > 0 ? "\n" + sb.ToString() : "";

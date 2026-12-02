@@ -1344,7 +1344,8 @@ public sealed partial class GraphCompiler
 
 	/// <summary>
 	/// Generate shader code, will evaluate the graph if it hasn't already.
-	/// Different code is generated for preview and not preview.
+	/// Different code is generated for preview and not preview. A graph of the surface domain is a Slang surface (a
+	/// /// <c>[Surface]</c> struct the engine draws in every pass); a post-processing graph is a standalone Slang module.
 	/// </summary>
 	public string Generate()
 	{
@@ -1525,16 +1526,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 			sb.AppendLine( $"#endif" );
 		}
 
-		sb.AppendLine();
-
-		sb.AppendLine( $"#include \"common/shared.hlsl\"" );
-		sb.AppendLine( $"#include \"common/gradient.hlsl\"" );
-		sb.AppendLine( $"#include \"procedural.hlsl\"" );
-
-		sb.AppendLine();
-
-		sb.Append( $"#define S_UV2 1" );
-
 		if ( ShaderDefines.Any() )
 		{
 			sb.AppendLine();
@@ -1587,7 +1578,7 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		var includes = IsVs ? VertexIncludes : PixelIncludes;
 
 		var pixelIncludes = new HashSet<string>( includes );
-		if ( IsPostProcessingShader )
+		if ( IsPs && IsPostProcessingShader )
 		{
 			pixelIncludes.Add( "sbox/post/functions.slangh" );
 			pixelIncludes.Add( "sbox/post/common.slangh" );
@@ -1851,11 +1842,9 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 					}
 					else if ( result.localResult.CanPreview && result.localResult.ShouldPreview && result.localResult.PreviewID != ShaderGraphPlusGlobals.GraphCompiler.NoNodePreviewID )
 					{
-						//sb.AppendLine( IndentString( $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.localResult.Cast( 4, 1.0f )};", indentLevel ) );
-
 						sb.AppendLine( IsSurfaceShader
-							? $"if ( g_iStageId == {result.localResult.PreviewID} ) return PreviewStage( i, {result.Item1.Cast( 4, 1.0f )} );"
-							: $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.Item1.Cast( 4, 1.0f )};" );
+							? $"if ( g_iStageId == {result.localResult.PreviewID} ) {{ o = PreviewStage( i, {result.localResult.Cast( 4, 1.0f )} ); return; }}"
+							: $"if ( g_iStageId == {result.localResult.PreviewID} ) return {result.localResult.Cast( 4, 1.0f )};" );
 					}
 				}
 			}
@@ -1877,8 +1866,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 	{
 		var sb = new StringBuilder();
 
-		var combo = "";
-
 		if ( IsSkyShader )
 		{
 			sb.AppendLine();
@@ -1890,27 +1877,13 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 			{
 				sb.AppendLine();
 				sb.AppendLine( "DynamicCombo( D_RENDER_BACKFACES, 0..1, Sys( ALL ) );" );
-
-				combo = "D_RENDER_BACKFACES";
+				sb.AppendLine( "RenderState( CullMode, D_RENDER_BACKFACES ? NONE : BACK );" );
 			}
 			else
 			{
-				combo = "F_RENDER_BACKFACES";
+				sb.AppendLine( "RenderState( CullMode, F_RENDER_BACKFACES ? NONE : DEFAULT );" );
 			}
-
-			sb.AppendLine();
-
-			var renderFace = Graph.RenderFace switch
-			{
-				RenderFace.Front => $"{combo} ? NONE : BACK",
-				RenderFace.Back => $"{combo} ? NONE : FRONT",
-				RenderFace.Both => "NONE",
-				_ => "NONE",
-			};
-
-			sb.Append( $"RenderState( CullMode, {renderFace} );" );
 		}
-
 
 		return sb.ToString();
 	}

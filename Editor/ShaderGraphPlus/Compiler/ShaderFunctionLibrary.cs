@@ -455,9 +455,9 @@ float4 TexTriplanar_Color( in Texture2D tTex, in SamplerState sSampler, float3 v
 	uvY.x *= axisSign.y;
 	uvZ.x *= -axisSign.z;
 
-	float4 colX = Tex2DS( tTex, sSampler, uvX );
-	float4 colY = Tex2DS( tTex, sSampler, uvY );
-	float4 colZ = Tex2DS( tTex, sSampler, uvZ );
+	float4 colX = tTex.Sample( sSampler, uvX );
+	float4 colY = tTex.Sample( sSampler, uvY );
+	float4 colZ = tTex.Sample( sSampler, uvZ );
 
 	return colX * triblend.x + colY * triblend.y + colZ * triblend.z;
 }
@@ -481,9 +481,9 @@ float3 TexTriplanar_Normal( in Texture2D tTex, in SamplerState sSampler, float3 
 	uvY.x *= axisSign.y;
 	uvZ.x *= -axisSign.z;
 
-	float3 tnormalX = DecodeNormal( Tex2DS( tTex, sSampler, uvX ).xyz );
-	float3 tnormalY = DecodeNormal( Tex2DS( tTex, sSampler, uvY ).xyz );
-	float3 tnormalZ = DecodeNormal( Tex2DS( tTex, sSampler, uvZ ).xyz );
+	float3 tnormalX = DecodeNormal( tTex.Sample( sSampler, uvX ).xyz );
+	float3 tnormalY = DecodeNormal( tTex.Sample( sSampler, uvY ).xyz );
+	float3 tnormalZ = DecodeNormal( tTex.Sample( sSampler, uvZ ).xyz );
 
 	tnormalX.x *= axisSign.x;
 	tnormalY.x *= axisSign.y;
@@ -542,13 +542,12 @@ float4 Quaternion_FromAngles( float3 vAngles )
 	public static string Matrix_Identity => @"
 float4x4 Matrix_Identity()
 {
-	return
-	{
+	return float4x4(
 		1.0, 0.0, 0.0, 0.0,
 		0.0, 1.0, 0.0, 0.0,
 		0.0, 0.0, 1.0, 0.0,
 		0.0, 0.0, 0.0, 1.0
-	};
+	);
 }
 ";
 

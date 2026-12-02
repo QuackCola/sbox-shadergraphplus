@@ -19,6 +19,7 @@ Mode( Depth );
 /*sgp_shader_common*/
 #include ""sbox/shared.slangh""
 #include ""sbox/procedural.slangh""
+#include ""common/gradient.slangh""
 
 #define S_UV2 1
 
@@ -88,8 +89,10 @@ float GraphLinearDepth( SurfaceInput i, float2 position )
 }
 ";
 
-	/// <summary>A lit surface's material before the graph's values: sbox/pixel_material.slangh's defaults, the normal in tangent space.</summary>
-	public static string MaterialInit => @"Material m = Material.Init( i );
+	/// <summary>
+	/// A lit surface's material before the graph's values: sbox/pixel_material.slangh's defaults, the normal in tangent space.
+	/// </summary>
+	public static string MaterialInit => @"SurfaceOutput m = o;
 m.Albedo = float3( 1, 1, 1 );
 m.Normal = float3( 0, 0, 1 );
 m.Roughness = 1;
