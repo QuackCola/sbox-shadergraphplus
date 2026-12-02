@@ -395,7 +395,7 @@ public sealed partial class GraphCompiler
 		sb.Append( Comment( Graph.Description ) );
 		sb.Append( "import sbox.surface.v1;\n" );
 		sb.Append( "#include \"sbox/procedural.slangh\"\n" );
-		sb.Append( $"#include \"common/gradient.slangh\"\n" );
+		sb.Append( "#include \"common/gradient.slangh\"\n" );
 
 		// Functions, once each, then samplers
 		var functions = new StringBuilder();
