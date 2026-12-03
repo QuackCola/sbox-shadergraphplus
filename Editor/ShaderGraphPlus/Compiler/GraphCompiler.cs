@@ -976,6 +976,69 @@ public sealed partial class GraphCompiler
 		return (resultA, new( resultA.ResultType, resultB.Cast( resultA.Components ) ));
 	}
 
+	private NodeResult ResolveSubgraphInput( SubgraphInput inputNode, ref object value, out (SubgraphNode Node, string ErrorString) error )
+	{
+		var lastStack = SubgraphStack.LastOrDefault();
+		var lastNodeEntered = lastStack.Item1;
+		error = new();
+
+		if ( lastNodeEntered != null )
+		{
+			var parentInput = lastNodeEntered.InputReferences.FirstOrDefault( x => x.Key.Identifier == inputNode.Name );
+			if ( parentInput.Key is not null )
+			{
+				var lastSubgraph = Subgraph;
+				var lastNode = SubgraphNode;
+				Subgraph = lastStack.Item2;
+				SubgraphNode = (Subgraph is null) ? null : lastNodeEntered;
+				SubgraphStack.RemoveAt( SubgraphStack.Count - 1 );
+
+				var connectedPlug = parentInput.Key.ConnectedOutput;
+				if ( connectedPlug is not null )
+				{
+					var nodeId = string.Join( ',', SubgraphStack.Select( x => x.Item1.Identifier ) );
+					var newResult = Result( new()
+					{
+						Identifier = connectedPlug.Node.Identifier,
+						Output = connectedPlug.Identifier,
+						Subgraph = Subgraph?.Path,
+						SubgraphNode = nodeId
+					} );
+					SubgraphStack.Add( lastStack );
+					Subgraph = lastSubgraph;
+					SubgraphNode = lastNode;
+					return newResult;
+				}
+				else
+				{
+					value = GetDefaultValue( lastNodeEntered, inputNode.Name, parentInput.Value.inputValueType );
+
+					SubgraphStack.Add( lastStack );
+					Subgraph = lastSubgraph;
+					SubgraphNode = lastNode;
+
+					var inputNodeInputType = parentInput.Value.inputParameter.PortType;
+					if ( inputNodeInputType == SubgraphPortType.Texture2DObject || inputNodeInputType == SubgraphPortType.TextureCubeObject )
+					{
+						var resultType = (inputNodeInputType == SubgraphPortType.Texture2DObject ? ResultType.Texture2D : ResultType.TextureCube);
+						var textureInput = ((TextureInput)value) with { Type = (inputNodeInputType == SubgraphPortType.Texture2DObject ? TextureType.Tex2D : TextureType.TexCube) };
+						var texurePath = CompileTexture( textureInput );
+						var textureGlobal = ResultTexture( textureInput, Texture.Load( texurePath ), true );
+
+						return new NodeResult( resultType, textureGlobal, true );
+					}
+					else if ( value is Sampler sampler )
+					{
+						var samplerResult = ResultSampler( $"Sampler_{sampler.GetHashCode():X8}", sampler );
+						return new NodeResult( ResultType.Sampler, samplerResult, constant: true );
+					}
+				}
+			}
+		}
+
+		return new();
+	}
+
 	private static object GetDefaultValue( SubgraphNode node, string name, Type type )
 	{
 		if ( !node.DefaultValues.TryGetValue( name, out var value ) )
@@ -1277,69 +1340,6 @@ public sealed partial class GraphCompiler
 			Sampler v => new NodeResult( ResultType.Sampler, $"{name}", true ),
 			_ => throw new ArgumentException( $"Unsupported attribute type `{value.GetType()}`" )
 		};
-	}
-
-	private NodeResult ResolveSubgraphInput( SubgraphInput inputNode, ref object value, out (SubgraphNode Node, string ErrorString) error )
-	{
-		var lastStack = SubgraphStack.LastOrDefault();
-		var lastNodeEntered = lastStack.Item1;
-		error = new();
-
-		if ( lastNodeEntered != null )
-		{
-			var parentInput = lastNodeEntered.InputReferences.FirstOrDefault( x => x.Key.Identifier == inputNode.Name );
-			if ( parentInput.Key is not null )
-			{
-				var lastSubgraph = Subgraph;
-				var lastNode = SubgraphNode;
-				Subgraph = lastStack.Item2;
-				SubgraphNode = (Subgraph is null) ? null : lastNodeEntered;
-				SubgraphStack.RemoveAt( SubgraphStack.Count - 1 );
-
-				var connectedPlug = parentInput.Key.ConnectedOutput;
-				if ( connectedPlug is not null )
-				{
-					var nodeId = string.Join( ',', SubgraphStack.Select( x => x.Item1.Identifier ) );
-					var newResult = Result( new()
-					{
-						Identifier = connectedPlug.Node.Identifier,
-						Output = connectedPlug.Identifier,
-						Subgraph = Subgraph?.Path,
-						SubgraphNode = nodeId
-					} );
-					SubgraphStack.Add( lastStack );
-					Subgraph = lastSubgraph;
-					SubgraphNode = lastNode;
-					return newResult;
-				}
-				else
-				{
-					value = GetDefaultValue( lastNodeEntered, inputNode.Name, parentInput.Value.inputValueType );
-
-					SubgraphStack.Add( lastStack );
-					Subgraph = lastSubgraph;
-					SubgraphNode = lastNode;
-
-					var inputNodeInputType = parentInput.Value.inputParameter.PortType;
-					if ( inputNodeInputType == SubgraphPortType.Texture2DObject || inputNodeInputType == SubgraphPortType.TextureCubeObject )
-					{
-						var resultType = (inputNodeInputType == SubgraphPortType.Texture2DObject ? ResultType.Texture2D : ResultType.TextureCube);
-						var textureInput = ((TextureInput)value) with { Type = (inputNodeInputType == SubgraphPortType.Texture2DObject ? TextureType.Tex2D : TextureType.TexCube) };
-						var texurePath = CompileTexture( textureInput );
-						var textureGlobal = ResultTexture( textureInput, Texture.Load( texurePath ), true );
-
-						return new NodeResult( resultType, textureGlobal, true );
-					}
-					else if ( value is Sampler sampler )
-					{
-						var samplerResult = ResultSampler( $"Sampler_{sampler.GetHashCode():X8}", sampler );
-						return new NodeResult( ResultType.Sampler, samplerResult, constant: true );
-					}
-				}
-			}
-		}
-
-		return new();
 	}
 
 	/// <summary>
