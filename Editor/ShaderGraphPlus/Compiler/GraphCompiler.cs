@@ -1397,7 +1397,7 @@ public sealed partial class GraphCompiler
 
 		var shaderModuleTempalte = Graph.Domain switch
 		{
-			ShaderDomain.Surface => ShaderTemplate.ToFormattableStringNew( ShaderTemplate.Module ),
+			ShaderDomain.Surface => ShaderTemplate.ToFormattableString( ShaderTemplate.Module ),
 			ShaderDomain.Sky => throw new NotImplementedException( $"TODO : {Graph.Domain}" ),
 			ShaderDomain.PostProcess => throw new NotImplementedException( $"TODO : {Graph.Domain}" ),
 			_ => throw new NotImplementedException(),
@@ -1509,21 +1509,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 			sb.AppendLine( $"#endif" );
 
 			sb.AppendLine();
-		}
-
-		if ( !IsSkyShader )
-		{
-			var blendMode = Graph.BlendMode;
-			var alphaTest = blendMode == BlendMode.Masked ? 1 : 0;
-			var translucent = blendMode == BlendMode.Translucent ? 1 : 0;
-
-			sb.AppendLine( $"#ifndef S_ALPHA_TEST" );
-			sb.AppendLine( IndentString( $"#define S_ALPHA_TEST {alphaTest}", 1 ) );
-			sb.AppendLine( $"#endif" );
-
-			sb.AppendLine( $"#ifndef S_TRANSLUCENT" );
-			sb.AppendLine( IndentString( $"#define S_TRANSLUCENT {translucent}", 1 ) );
-			sb.AppendLine( $"#endif" );
 		}
 
 		if ( ShaderDefines.Any() )

@@ -219,7 +219,6 @@ public sealed partial class GraphCompiler
 	/// </summary>
 	public string CameraToPosition( string position ) => IsSurfaceShader ? $"normalize( ( {position} ) - {CameraPosition} )" : $"CalculateCameraToPositionDirWs( {position} )";
 
-
 	/// <summary>
 	/// The tangent view vector.
 	/// </summary>
@@ -457,16 +456,17 @@ public sealed partial class GraphCompiler
 		}
 
 		// The struct: how it draws, its vertex inputs and attributes
-		// Legacy: the graph's .vmat names (Source, its features) as the material compiler has always read them
-		var attributes = new List<string> { "Surface", "Legacy" };
+		// The graph's .vmat names (Source, its features) are the engine-internal vocabulary, as the material compiler has always
+		// read them: a generated surface (its header says so) may use it
+		var attributes = new List<string>();
 		if ( Graph.BlendMode == BlendMode.Translucent ) attributes.Add( "Blend( BlendMode.Alpha )" );
 		if ( Graph.BlendMode == BlendMode.Masked ) attributes.Add( "AlphaTest" );
 		attributes.Add( "Stream( Stream.SecondaryUv )" );
 		if ( Varyings.HasFlag( VaryingUse.Color ) || (interpolated && Varyings == VaryingUse.None) ) attributes.Add( "Stream( Stream.Color )" );
 		attributes.Add( "AttributeExpression( \"renderbackfaces\", \"RenderBackfaces\" )" );
-		if ( Graph.BlendMode == BlendMode.Translucent ) attributes.Add( "Attribute( \"translucent\" )" );
-		if ( UsesFrameBufferCopy ) attributes.Add( "Attribute( \"bWantsFBCopyTexture\" )" );
-		if ( UsesScreenDerivatives ) attributes.Add( "Attribute( \"ScreenDerivatives\" )" );
+		if ( Graph.BlendMode == BlendMode.Translucent ) attributes.Add( "ShaderFlag( \"translucent\" )" );
+		if ( UsesFrameBufferCopy ) attributes.Add( "ShaderFlag( \"bWantsFBCopyTexture\" )" );
+		if ( UsesScreenDerivatives ) attributes.Add( "ShaderFlag( \"ScreenDerivatives\" )" );
 
 		sb.Append( $"\n[{string.Join( ", ", attributes )}]\n" );
 		sb.Append( $"public struct {type} : ISurface\n{{\n" );
@@ -688,7 +688,7 @@ public sealed partial class GraphCompiler
 				if ( IsPreview || input.IsAttribute )
 				{
 					if ( declared.Add( $"g_t{id}" ) )
-						sb.Append( $"\t[DrawAttribute( \"{id}\" ){(IsPreview && input.SrgbRead ? ", Srgb" : "")}] {type} g_t{id};\n" );
+						sb.Append( $"\t[Attribute( \"{id}\" ){(IsPreview && input.SrgbRead ? ", Srgb" : "")}] {type} g_t{id};\n" );
 					continue;
 				}
 
@@ -720,7 +720,7 @@ public sealed partial class GraphCompiler
 				var type = parameter.Components switch { 0 => "bool", 1 => "float", var n => $"float{n}" };
 				if ( parameter.IsAttribute )
 				{
-					sb.Append( $"\t[DrawAttribute( \"{Quote( parameter.Attribute )}\" )] {type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
+					sb.Append( $"\t[Attribute( \"{Quote( parameter.Attribute )}\" )] {type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
 					continue;
 				}
 
@@ -744,15 +744,15 @@ public sealed partial class GraphCompiler
 				foreach ( var (name, value) in result.Attributes )
 				{
 					if ( declared.Add( name ) )
-						sb.Append( $"\t[DrawAttribute( \"{name}\" )] {AttributeType( value )} {name};\n" );
+						sb.Append( $"\t[Attribute( \"{name}\" )] {AttributeType( value )} {name};\n" );
 				}
 			}
 		}
 
 		if ( IsPreview )
 		{
-			sb.Append( "\t[DrawAttribute( \"g_flPreviewTime\" )] float g_flPreviewTime;\n" );
-			sb.Append( "\t[DrawAttribute( \"g_iStageId\" )] int g_iStageId;\n" );
+			sb.Append( "\t[Attribute( \"g_flPreviewTime\" )] float g_flPreviewTime;\n" );
+			sb.Append( "\t[Attribute( \"g_iStageId\" )] int g_iStageId;\n" );
 		}
 
 		return sb.Length > 0 ? "\n" + sb.ToString() : "";

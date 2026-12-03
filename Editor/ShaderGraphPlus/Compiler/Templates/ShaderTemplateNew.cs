@@ -116,9 +116,9 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 ";
 
 	/// <summary>
-	/// Maps user freindly tags to their internal representation to be used in <see cref="ToFormattableStringNew"/>
+	/// Maps user freindly tags to their internal representation to be used in <see cref="ToFormattableString"/>
 	/// </summary>
-	internal static Dictionary<string, string> TemplateTagMapNew => new()
+	internal static Dictionary<string, string> TemplateTagMap => new()
 	{
 		{ "/*sgp_shader_description*/", "{0}" },
 		{ "/*sgp_shader_common*/", "{1}" },
@@ -144,7 +144,7 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 	/// Convert user freindly tags to their internal representation that can be used by <seealso cref="string.Format(string, ReadOnlySpan{object?})"/>
 	/// </summary>
 	/// <returns>A formatable string</returns>
-	public static string ToFormattableStringNew( string code )
+	public static string ToFormattableString( string code )
 	{
 		if ( string.IsNullOrWhiteSpace( code ) )
 			return "";
