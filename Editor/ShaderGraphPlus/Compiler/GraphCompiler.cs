@@ -1851,24 +1851,19 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 	{
 		var sb = new StringBuilder();
 
-		var combo = "_RENDER_BACKFACES";
+		var renderBackfaceCombo = $"{(IsPreview ? "D": "F")}_RENDER_BACKFACES";
 		if ( IsPreview )
 		{
-			combo = $"D{combo}";
 			sb.AppendLine();
-			sb.AppendLine( $"DynamicCombo( {combo}, 0..1, Sys( ALL ) );" );
-		}
-		else
-		{
-			combo = $"F{combo}";
+			sb.AppendLine( $"DynamicCombo( {renderBackfaceCombo}, 0..1, Sys( ALL ) );" );
 		}
 
 		sb.AppendLine();
 
 		var renderFace = Graph.RenderFace switch
 		{
-			RenderFace.Front => $"{combo} ? NONE : BACK",
-			RenderFace.Back => $"{combo} ? NONE : FRONT",
+			RenderFace.Front => $"{renderBackfaceCombo} ? NONE : BACK",
+			RenderFace.Back => $"{renderBackfaceCombo} ? NONE : FRONT",
 			RenderFace.Both => "NONE",
 			_ => "NONE",
 		};
