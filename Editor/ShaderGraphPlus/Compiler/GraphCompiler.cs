@@ -1429,41 +1429,6 @@ public sealed partial class GraphCompiler
 		return string.Concat( text.Replace( "\r\n", "\n" ).Split( '\n' ).Select( x => $"// {x.TrimEnd()}\n" ) );
 	}
 
-	private string GenerateVertex()
-	{
-		Stage = ShaderStage.Vertex;
-
-		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
-		if ( resultNode == null )
-			return null;
-
-		var sb = new StringBuilder();
-		sb.AppendLine( @"PixelInput i;
-i.vPositionPs = float4( v.vPositionOs.xy, 0.0f, 1.0f );
-i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
-
-		sb.AppendLine( "return i;" );
-		return sb.ToString();
-	}
-
-	private string GeneratePixelOutput()
-	{
-		Stage = ShaderStage.Pixel;
-		Subgraph = null;
-		SubgraphStack.Clear();
-
-		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
-		if ( resultNode == null )
-			return null;
-
-		var albedoResult = resultNode.GetAlbedoResult( this );
-		string albedo = albedoResult.Cast( GetComponentCount( typeof( Vector3 ) ) ) ?? "float3( 1.00, 1.00, 1.00 )";
-		var opacityResult = resultNode.GetOpacityResult( this );
-		string opacity = opacityResult.Cast( 1 ) ?? "1.00";
-
-		return $"float4( {albedo}, {opacity} )";
-	}
-
 	private string GenerateFeatures()
 	{
 		var sb = new StringBuilder();
@@ -1521,32 +1486,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 				sb.AppendLine( $"#ifndef {define.Key}" );
 				sb.AppendLine( IndentString( $"#define {define.Key} {define.Value}", 1 ) );
 				sb.AppendLine( $"#endif" );
-			}
-		}
-
-		return sb.ToString();
-	}
-
-	private string GenerateStageInputs( ShaderStage shaderStage )
-	{
-		var sb = new StringBuilder();
-
-		if ( shaderStage == ShaderStage.Vertex )
-		{
-			sb.AppendLine();
-
-			foreach ( var vertexInput in VertexInputs )
-			{
-				sb.AppendLine( vertexInput.Value );
-			}
-		}
-		else
-		{
-			sb.AppendLine();
-
-			foreach ( var pixelInput in PixelInputs )
-			{
-				sb.AppendLine( pixelInput.Value );
 			}
 		}
 
@@ -1694,23 +1633,73 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		return sb.ToString();
 	}
 
-	/// <summary>
-	/// The shader type of a preview attribute's value.
-	/// </summary>
-	private static string AttributeType( object value ) => value switch
+	private static string GenerateFunctions( CompileResult result )
 	{
-		bool _ => "bool",
-		int _ => "int",
-		float _ => "float",
-		Vector2 _ => "float2",
-		Vector3 _ => "float3",
-		Vector4 _ or Color _ => "float4",
-		Float2x2 _ => "float2x2",
-		Float3x3 _ => "float3x3",
-		Float4x4 _ => "float4x4",
-		Sampler _ => "SamplerState",
-		_ => null
-	};
+		if ( !result.Functions.Any() )
+			return null;
+
+		var sb = new StringBuilder();
+		foreach ( var function in result.Functions )
+		{
+			if ( ShaderFunctionLibrary.TryGetFunction( function, out var code ) )
+			{
+				sb.AppendLine();
+				sb.Append( code );
+			}
+		}
+
+		return sb.ToString();
+	}
+
+	private string GenerateVertex()
+	{
+		Stage = ShaderStage.Vertex;
+
+		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
+		if ( resultNode == null )
+			return null;
+
+		var sb = new StringBuilder();
+		sb.AppendLine( @"PixelInput i;
+i.vPositionPs = float4( v.vPositionOs.xy, 0.0f, 1.0f );
+i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
+
+		sb.AppendLine( "return i;" );
+		return sb.ToString();
+	}
+
+	private string GenerateVertexComboRules()
+	{
+		var sb = new StringBuilder();
+
+		return sb.ToString();
+	}
+
+	private string GeneratePixelComboRules()
+	{
+		var sb = new StringBuilder();
+
+		var renderBackfaceCombo = $"{(IsPreview ? "D" : "F")}_RENDER_BACKFACES";
+		if ( IsPreview )
+		{
+			sb.AppendLine();
+			sb.AppendLine( $"DynamicCombo( {renderBackfaceCombo}, 0..1, Sys( ALL ) );" );
+		}
+
+		sb.AppendLine();
+
+		var renderFace = Graph.RenderFace switch
+		{
+			RenderFace.Front => $"{renderBackfaceCombo} ? NONE : BACK",
+			RenderFace.Back => $"{renderBackfaceCombo} ? NONE : FRONT",
+			RenderFace.Both => "NONE",
+			_ => "NONE",
+		};
+
+		sb.Append( $"RenderState( CullMode, {renderFace} );" );
+
+		return sb.ToString();
+	}
 
 	private string GenerateLocals( bool noPreviewOverride = false )
 	{
@@ -1836,38 +1825,75 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 		}
 	}
 
-	private string GenerateVertexComboRules()
+	private string GeneratePixelOutput()
 	{
-		var sb = new StringBuilder();
+		Stage = ShaderStage.Pixel;
+		Subgraph = null;
+		SubgraphStack.Clear();
 
-		return sb.ToString();
+		var resultNode = Graph.Nodes.OfType<BaseResult>().FirstOrDefault();
+		if ( resultNode == null )
+			return null;
+
+		var albedoResult = resultNode.GetAlbedoResult( this );
+		string albedo = albedoResult.Cast( GetComponentCount( typeof( Vector3 ) ) ) ?? "float3( 1.00, 1.00, 1.00 )";
+		var opacityResult = resultNode.GetOpacityResult( this );
+		string opacity = opacityResult.Cast( 1 ) ?? "1.00";
+
+		return $"float4( {albedo}, {opacity} )";
 	}
 
-	private string GeneratePixelComboRules()
+	private string GenerateStageInputs( ShaderStage shaderStage )
 	{
 		var sb = new StringBuilder();
 
-		var renderBackfaceCombo = $"{(IsPreview ? "D": "F")}_RENDER_BACKFACES";
-		if ( IsPreview )
+		if ( shaderStage == ShaderStage.Vertex )
 		{
 			sb.AppendLine();
-			sb.AppendLine( $"DynamicCombo( {renderBackfaceCombo}, 0..1, Sys( ALL ) );" );
+
+			foreach ( var vertexInput in VertexInputs )
+			{
+				sb.AppendLine( vertexInput.Value );
+			}
 		}
-
-		sb.AppendLine();
-
-		var renderFace = Graph.RenderFace switch
+		else
 		{
-			RenderFace.Front => $"{renderBackfaceCombo} ? NONE : BACK",
-			RenderFace.Back => $"{renderBackfaceCombo} ? NONE : FRONT",
-			RenderFace.Both => "NONE",
-			_ => "NONE",
-		};
+			sb.AppendLine();
 
-		sb.Append( $"RenderState( CullMode, {renderFace} );" );
+			foreach ( var pixelInput in PixelInputs )
+			{
+				sb.AppendLine( pixelInput.Value );
+			}
+		}
 
 		return sb.ToString();
 	}
+
+	private static IEnumerable<PropertyInfo> GetNodeInputProperties( Type type )
+	{
+		return type.GetProperties( BindingFlags.Instance | BindingFlags.Public )
+			.Where( property => property.GetSetMethod() != null &&
+			property.PropertyType == typeof( NodeInput ) &&
+			property.IsDefined( typeof( BaseNodePlus.InputAttribute ), false ) );
+	}
+
+	/// <summary>
+	/// The shader type of a preview attribute's value.
+	/// </summary>
+	private static string AttributeType( object value ) => value switch
+	{
+		bool _ => "bool",
+		int _ => "int",
+		float _ => "float",
+		Vector2 _ => "float2",
+		Vector3 _ => "float3",
+		Vector4 _ or Color _ => "float4",
+		Float2x2 _ => "float2x2",
+		Float3x3 _ => "float3x3",
+		Float4x4 _ => "float4x4",
+		Sampler _ => "SamplerState",
+		_ => null
+	};
 
 	public static string IndentString( string input, int tabCount )
 	{
@@ -1959,31 +1985,5 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 			"SamplerState" => ResultType.Sampler,
 			_ => throw new ArgumentException( $"Unknown DataType `{DataType}`" )
 		};
-	}
-
-	private static IEnumerable<PropertyInfo> GetNodeInputProperties( Type type )
-	{
-		return type.GetProperties( BindingFlags.Instance | BindingFlags.Public )
-			.Where( property => property.GetSetMethod() != null &&
-			property.PropertyType == typeof( NodeInput ) &&
-			property.IsDefined( typeof( BaseNodePlus.InputAttribute ), false ) );
-	}
-
-	private static string GenerateFunctions( CompileResult result )
-	{
-		if ( !result.Functions.Any() )
-			return null;
-
-		var sb = new StringBuilder();
-		foreach ( var function in result.Functions )
-		{
-			if ( ShaderFunctionLibrary.TryGetFunction( function, out var code ) )
-			{
-				sb.AppendLine();
-				sb.Append( code );
-			}
-		}
-
-		return sb.ToString();
 	}
 }
