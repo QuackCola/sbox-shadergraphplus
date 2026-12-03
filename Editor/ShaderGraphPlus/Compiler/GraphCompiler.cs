@@ -1376,7 +1376,7 @@ public sealed partial class GraphCompiler
 	}
 
 	/// <summary>
-	/// A post-processing graph as a standalone module (docs/reference/borealis-standalone-modules.md): its modes declared,
+	/// A graph as a standalone module (docs/reference/borealis-standalone-modules.md): its modes declared,
 	/// each program in its <c>#if ( PROGRAM == ... )</c>, the nodes' code as they write it.
 	/// </summary>
 	private string GenerateModule()
@@ -1455,6 +1455,10 @@ public sealed partial class GraphCompiler
 	private string GenerateCommon()
 	{
 		var sb = new StringBuilder();
+
+		sb.AppendLine( $"#include \"sbox/shared.slangh\"" );
+		sb.AppendLine( $"#include \"sbox/procedural.slangh\"" );
+		sb.AppendLine( $"#include \"common/gradient.slangh\"" );
 
 		if ( IsPreview )
 		{

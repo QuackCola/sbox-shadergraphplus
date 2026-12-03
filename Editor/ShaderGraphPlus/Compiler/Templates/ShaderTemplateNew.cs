@@ -17,9 +17,6 @@ Mode( Depth );
 #include ""sbox/common_features.slangh""
 
 /*sgp_shader_common*/
-#include ""sbox/shared.slangh""
-#include ""sbox/procedural.slangh""
-#include ""common/gradient.slangh""
 
 #define S_UV2 1
 
