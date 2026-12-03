@@ -1851,24 +1851,29 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 	{
 		var sb = new StringBuilder();
 
-		if ( IsSkyShader )
+		var combo = "_RENDER_BACKFACES";
+		if ( IsPreview )
 		{
+			combo = $"D{combo}";
 			sb.AppendLine();
-			sb.Append( $"RenderState( CullMode, NONE );" );
+			sb.AppendLine( $"DynamicCombo( {combo}, 0..1, Sys( ALL ) );" );
 		}
 		else
 		{
-			if ( IsPreview )
-			{
-				sb.AppendLine();
-				sb.AppendLine( "DynamicCombo( D_RENDER_BACKFACES, 0..1, Sys( ALL ) );" );
-				sb.AppendLine( "RenderState( CullMode, D_RENDER_BACKFACES ? NONE : BACK );" );
-			}
-			else
-			{
-				sb.AppendLine( "RenderState( CullMode, F_RENDER_BACKFACES ? NONE : DEFAULT );" );
-			}
+			combo = $"F{combo}";
 		}
+
+		sb.AppendLine();
+
+		var renderFace = Graph.RenderFace switch
+		{
+			RenderFace.Front => $"{combo} ? NONE : BACK",
+			RenderFace.Back => $"{combo} ? NONE : FRONT",
+			RenderFace.Both => "NONE",
+			_ => "NONE",
+		};
+
+		sb.Append( $"RenderState( CullMode, {renderFace} );" );
 
 		return sb.ToString();
 	}
