@@ -1840,10 +1840,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 	{
 		var sb = new StringBuilder();
 
-		if ( IsNotPreview )
-			return sb.ToString();
-
-		sb.AppendLine();
 		return sb.ToString();
 	}
 
