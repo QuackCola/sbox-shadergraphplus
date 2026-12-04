@@ -16,8 +16,7 @@ Mode( Depth );
 
 #include ""sbox/common_features.slangh""
 
-/*sgp_shader_features*//*sgp_shader_common*/
-
+/*sgp_shader_common*/
 #define S_UV2 1
 
 struct VertexInput
@@ -112,25 +111,24 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 	internal static Dictionary<string, string> TemplateTagMap => new()
 	{
 		{ "/*sgp_shader_description*/", "{0}" },
-		{ "/*sgp_shader_features*/", "{1}" },
-		{ "/*sgp_shader_common*/", "{2}" },
+		{ "/*sgp_shader_common*/", "{1}" },
 		
 		//{ "/*sgp_vertex_input_data*/", "{2}" },
 		//{ "/*sgp_pixel_input_data*/", "{3}" },
 
-		{ "/*sgp_vertex_globals*/", "{6}" },
-		{ "/*sgp_pixel_globals*/", "{3}" },
+		{ "/*sgp_vertex_globals*/", "{5}" },
+		{ "/*sgp_pixel_globals*/", "{2}" },
 
-		{ "/*sgp_vertex_combo_rules*/", "{7}" },
-		{ "/*sgp_pixel_combo_rules*/", "{8}" },
+		{ "/*sgp_vertex_combo_rules*/", "{6}" },
+		{ "/*sgp_pixel_combo_rules*/", "{7}" },
 
-		{ "/*sgp_vertex_functions*/", "{10}" },
-		{ "/*sgp_pixel_functions*/", "{9}" },
+		{ "/*sgp_vertex_functions*/", "{9}" },
+		{ "/*sgp_pixel_functions*/", "{8}" },
 
-		{ "/*sgp_vertex_code*/", "{5}" },
+		{ "/*sgp_vertex_code*/", "{4}" },
 
-		{ "/*sgp_pixel_code*/", "{4}" },
-		{ "/*sgp_pixel_output*/", "{11}" },
+		{ "/*sgp_pixel_code*/", "{3}" },
+		{ "/*sgp_pixel_output*/", "{10}" },
 	};
 
 	/// <summary>

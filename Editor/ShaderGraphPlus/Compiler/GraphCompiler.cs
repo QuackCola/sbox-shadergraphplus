@@ -1397,7 +1397,6 @@ public sealed partial class GraphCompiler
 
 		return string.Format( ShaderTemplate.ToFormattableString( ShaderTemplate.Module ),
 			Comment( Graph.Description ),
-			GenerateFeatures(),
 			GenerateCommon(),
 			IndentString( pixelGlobals, 1 ),
 			IndentString( pixelLocals, 2 ),
@@ -1429,10 +1428,9 @@ public sealed partial class GraphCompiler
 		sb.AppendLine( $"#endif" );
 	}
 
-	private string GenerateFeatures()
+	private string GenerateCommon()
 	{
 		var sb = new StringBuilder();
-		var result = ShaderResult;
 
 		foreach ( var feature in ShaderFeatures )
 		{
@@ -1451,13 +1449,6 @@ public sealed partial class GraphCompiler
 		{
 			sb.AppendLine();
 		}
-
-		return sb.ToString();
-	}
-
-	private string GenerateCommon()
-	{
-		var sb = new StringBuilder();
 
 		var blendMode = Graph.BlendMode;
 		var alphaTest = blendMode == BlendMode.Masked ? 1 : 0;
