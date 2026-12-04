@@ -1421,6 +1421,13 @@ public sealed partial class GraphCompiler
 		return string.Concat( text.Replace( "\r\n", "\n" ).Split( '\n' ).Select( x => $"// {x.TrimEnd()}\n" ) );
 	}
 
+	private static void GuardedDefine( StringBuilder sb, string define, string value = "" )
+	{
+		sb.AppendLine( $"#ifndef {define}" );
+		sb.AppendLine( IndentString( $"#define {define}{(!string.IsNullOrWhiteSpace( value ) ? $" {value}" : "")}", 1 ) );
+		sb.AppendLine( $"#endif" );
+	}
+
 	private string GenerateFeatures()
 	{
 		var sb = new StringBuilder();
@@ -1452,13 +1459,8 @@ public sealed partial class GraphCompiler
 		var alphaTest = blendMode == BlendMode.Masked ? 1 : 0;
 		var translucent = blendMode == BlendMode.Translucent ? 1 : 0;
 
-		sb.AppendLine( $"#ifndef S_ALPHA_TEST" );
-		sb.AppendLine( IndentString( $"#define S_ALPHA_TEST {alphaTest}", 1 ) );
-		sb.AppendLine( $"#endif" );
-
-		sb.AppendLine( $"#ifndef S_TRANSLUCENT" );
-		sb.AppendLine( IndentString( $"#define S_TRANSLUCENT {translucent}", 1 ) );
-		sb.AppendLine( $"#endif" );
+		GuardedDefine( sb, "S_ALPHA_TEST", $"{alphaTest}" );
+		GuardedDefine( sb, "S_TRANSLUCENT", $"{translucent}" );
 
 		sb.AppendLine();
 		sb.AppendLine( $"#include \"sbox/shared.slangh\"" );
@@ -1472,20 +1474,14 @@ public sealed partial class GraphCompiler
 
 		if ( IsPreview )
 		{
-			sb.AppendLine( $"#ifndef SHADERGRAPHPLUS_PREVIEW" );
-			sb.AppendLine( IndentString( $"#define SHADERGRAPHPLUS_PREVIEW", 1 ) );
-			sb.AppendLine( $"#endif" );
+			sb.AppendLine();
+			GuardedDefine( sb, "SHADERGRAPHPLUS_PREVIEW" );
 		}
 
 		if ( ShaderFeatures.Any() )
 		{
-			sb.AppendLine( $"#ifndef SWITCH_TRUE" );
-			sb.AppendLine( IndentString( $"#define SWITCH_TRUE 1", 1 ) );
-			sb.AppendLine( $"#endif" );
-
-			sb.AppendLine( $"#ifndef SWITCH_FALSE" );
-			sb.AppendLine( IndentString( $"#define SWITCH_FALSE 0", 1 ) );
-			sb.AppendLine( $"#endif" );
+			GuardedDefine( sb, "SWITCH_TRUE", $"{1}" );
+			GuardedDefine( sb, "SWITCH_FALSE", $"{0}" );
 
 			sb.AppendLine();
 		}
@@ -1493,13 +1489,10 @@ public sealed partial class GraphCompiler
 		if ( ShaderDefines.Any() )
 		{
 			sb.AppendLine();
-			sb.AppendLine();
 
 			foreach ( var define in ShaderDefines )
 			{
-				sb.AppendLine( $"#ifndef {define.Key}" );
-				sb.AppendLine( IndentString( $"#define {define.Key} {define.Value}", 1 ) );
-				sb.AppendLine( $"#endif" );
+				GuardedDefine( sb, define.Key, define.Value );
 			}
 		}
 
