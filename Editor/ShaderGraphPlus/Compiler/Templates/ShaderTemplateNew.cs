@@ -141,10 +141,8 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 		if ( string.IsNullOrWhiteSpace( code ) )
 			return "";
 
-		var formatableString = code;
-
 		// Double up all braces
-		formatableString = formatableString.Replace( "{", "{{" ).Replace( "}", "}}" );
+		var formatableString = code.Replace( "{", "{{" ).Replace( "}", "}}" );
 
 		// Replace all friendly named tags with the ones used by string.Format()
 		foreach ( var tag in TemplateTagMap )
