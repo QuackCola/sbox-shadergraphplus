@@ -52,7 +52,7 @@ struct PixelInput
 /*sgp_pixel_combo_rules*//*sgp_pixel_globals*//*sgp_pixel_functions*/
 	[shader( ""pixel"" )] float4 MainPs( PixelInput i ) : SV_Target0
 	{
-	/*sgp_pixel_code*/
+/*sgp_pixel_code*/
 		return /*sgp_pixel_output*/;
 	}
 #endif // PS

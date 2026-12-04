@@ -1399,7 +1399,7 @@ public sealed partial class GraphCompiler
 			Comment( Graph.Description ),
 			GenerateCommon(),
 			IndentString( pixelGlobals, 1 ),
-			IndentString( pixelLocals, 1 ),
+			IndentString( pixelLocals, 2 ),
 			IndentString( vertexLocals, 1 ),
 			IndentString( vertexGlobals, 1 ),
 			IndentString( GenerateVertexComboRules(), 1 ),
