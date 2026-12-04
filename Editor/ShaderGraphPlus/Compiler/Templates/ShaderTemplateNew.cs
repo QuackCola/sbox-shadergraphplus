@@ -132,7 +132,8 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 	};
 
 	/// <summary>
-	/// Convert user freindly tags to their internal representation that can be used by <seealso cref="string.Format(string, ReadOnlySpan{object?})"/>
+	/// Convert the template so that it can be used by <seealso cref="string.Format(string, ReadOnlySpan{object?})"/>.
+	/// Doubling up braces and replacing user freindly tags to their internal representation.
 	/// </summary>
 	/// <returns>A formatable string</returns>
 	public static string ToFormattableString( string code )
