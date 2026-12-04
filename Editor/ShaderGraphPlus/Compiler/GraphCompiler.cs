@@ -1397,6 +1397,7 @@ public sealed partial class GraphCompiler
 
 		return string.Format( ShaderTemplate.ToFormattableString( ShaderTemplate.Module ),
 			Comment( Graph.Description ),
+			GenerateFeatures(),
 			GenerateCommon(),
 			IndentString( pixelGlobals, 1 ),
 			IndentString( pixelLocals, 2 ),
@@ -1433,8 +1434,6 @@ public sealed partial class GraphCompiler
 		var sb = new StringBuilder();
 		var result = ShaderResult;
 
-		sb.AppendLine( "#include \"common/features.hlsl\"" );
-
 		foreach ( var feature in ShaderFeatures )
 		{
 			if ( feature.Value is ShaderFeatureBoolean boolFeature )
@@ -1446,6 +1445,11 @@ public sealed partial class GraphCompiler
 				var optionsBody = BuildFeatureOptionsBody( enumFeature.Options );
 				sb.AppendLine( $"Feature( {enumFeature.GetFeatureString()}, 0..{enumFeature.Options.Count - 1} ( {optionsBody} ), \"{enumFeature.HeaderName}\" );" );
 			}
+		}
+
+		if ( sb.Length > 0 )
+		{
+			sb.AppendLine();
 		}
 
 		return sb.ToString();
