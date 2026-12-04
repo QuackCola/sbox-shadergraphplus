@@ -1387,7 +1387,7 @@ public sealed partial class GraphCompiler
 		if ( Errors.Any() )
 			return null;
 
-		var vertex = GenerateVertex();
+		var vertexLocals = GenerateVertex();
 		Stage = ShaderStage.Vertex;
 		var vertexGlobals = GenerateGlobals();
 		var vertexFunctions = GenerateFunctions( VertexResult );
@@ -1395,26 +1395,18 @@ public sealed partial class GraphCompiler
 		var pixelGlobals = GenerateGlobals();
 		var pixelLocals = GenerateLocals();
 
-		var shaderModuleTempalte = Graph.Domain switch
-		{
-			ShaderDomain.Surface => ShaderTemplate.ToFormattableString( ShaderTemplate.Module ),
-			ShaderDomain.Sky => throw new NotImplementedException( $"TODO : {Graph.Domain}" ),
-			ShaderDomain.PostProcess => throw new NotImplementedException( $"TODO : {Graph.Domain}" ),
-			_ => throw new NotImplementedException(),
-		};
-
-		return string.Format( ShaderTemplate.Module,
+		return string.Format( ShaderTemplate.ToFormattableString( ShaderTemplate.Module ),
 			Comment( Graph.Description ),
-			IndentString( GenerateCommon(), 0 ),
-			vertexGlobals,
-			vertexFunctions,
-			IndentString( vertex, 1 ),
-			GenerateVertexComboRules(),
-			GeneratePixelComboRules(),
-			pixelGlobals,
-			GenerateFunctions( PixelResult ),
+			GenerateCommon(),
+			IndentString( pixelGlobals, 1 ),
 			IndentString( pixelLocals, 1 ),
-			IndentString( pixelOutput, 1 )
+			IndentString( vertexLocals, 1 ),
+			IndentString( vertexGlobals, 1 ),
+			IndentString( GenerateVertexComboRules(), 1 ),
+			IndentString( GeneratePixelComboRules(), 1 ),
+			IndentString( GenerateFunctions( PixelResult ), 1 ),
+			IndentString( vertexFunctions, 1 ),
+			pixelOutput
 		);
 	}
 
@@ -1456,9 +1448,27 @@ public sealed partial class GraphCompiler
 	{
 		var sb = new StringBuilder();
 
+		var blendMode = Graph.BlendMode;
+		var alphaTest = blendMode == BlendMode.Masked ? 1 : 0;
+		var translucent = blendMode == BlendMode.Translucent ? 1 : 0;
+
+		sb.AppendLine( $"#ifndef S_ALPHA_TEST" );
+		sb.AppendLine( IndentString( $"#define S_ALPHA_TEST {alphaTest}", 1 ) );
+		sb.AppendLine( $"#endif" );
+
+		sb.AppendLine( $"#ifndef S_TRANSLUCENT" );
+		sb.AppendLine( IndentString( $"#define S_TRANSLUCENT {translucent}", 1 ) );
+		sb.AppendLine( $"#endif" );
+
+		sb.AppendLine();
 		sb.AppendLine( $"#include \"sbox/shared.slangh\"" );
 		sb.AppendLine( $"#include \"sbox/procedural.slangh\"" );
 		sb.AppendLine( $"#include \"common/gradient.slangh\"" );
+
+		if ( IsSkyShader )
+		{
+			sb.AppendLine( $"#include \"sbox/sky.slangh\"" );
+		}
 
 		if ( IsPreview )
 		{
@@ -1502,25 +1512,6 @@ public sealed partial class GraphCompiler
 	private string GenerateGlobals()
 	{
 		var sb = new StringBuilder();
-
-		var includes = IsVs ? VertexIncludes : PixelIncludes;
-
-		var pixelIncludes = new HashSet<string>( includes );
-		if ( IsPs && IsPostProcessingShader )
-		{
-			pixelIncludes.Add( "sbox/post/functions.slangh" );
-			pixelIncludes.Add( "sbox/post/common.slangh" );
-		}
-
-		foreach ( var include in includes )
-		{
-			sb.AppendLine( $"#include \"{include}\"" );
-		}
-
-		if ( includes.Any() )
-		{
-			sb.AppendLine();
-		}
 
 		foreach ( var global in ShaderResult.Globals )
 		{
@@ -1665,10 +1656,10 @@ public sealed partial class GraphCompiler
 
 		var sb = new StringBuilder();
 		sb.AppendLine( @"PixelInput i;
-i.vPositionPs = float4( v.vPositionOs.xy, 0.0f, 1.0f );
-i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
-
-		sb.AppendLine( "return i;" );
+	i.vPositionPs = float4( v.vPositionOs.xy, 0.0f, 1.0f );
+	i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
+		sb.AppendLine();
+		sb.Append( "\treturn i;" );
 		return sb.ToString();
 	}
 
@@ -1676,12 +1667,29 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 	{
 		var sb = new StringBuilder();
 
+		foreach ( var include in VertexIncludes )
+		{
+			sb.AppendLine( $"#include \"{include}\"" );
+		}
+
 		return sb.ToString();
 	}
 
 	private string GeneratePixelComboRules()
 	{
 		var sb = new StringBuilder();
+
+		var pixelIncludes = new HashSet<string>( PixelIncludes );
+		if ( IsPostProcessingShader )
+		{
+			pixelIncludes.Add( "sbox/post/functions.slangh" );
+			pixelIncludes.Add( "sbox/post/common.slangh" );
+		}
+
+		foreach ( var include in pixelIncludes )
+		{
+			sb.AppendLine( $"#include \"{include}\"" );
+		}
 
 		var renderBackfaceCombo = $"{(IsPreview ? "D" : "F")}_RENDER_BACKFACES";
 		if ( IsPreview )
@@ -1692,15 +1700,28 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 
 		sb.AppendLine();
 
-		var renderFace = Graph.RenderFace switch
+		if ( IsSkyShader )
 		{
-			RenderFace.Front => $"{renderBackfaceCombo} ? NONE : BACK",
-			RenderFace.Back => $"{renderBackfaceCombo} ? NONE : FRONT",
-			RenderFace.Both => "NONE",
-			_ => "NONE",
-		};
+			sb.AppendLine( "BoolAttribute( sky, true );" );
+			sb.AppendLine();
+			sb.AppendLine( "RenderState( CullMode, NONE );" );
+			sb.AppendLine( "RenderState( DepthWriteEnable, false );" );
+			sb.AppendLine( "RenderState( DepthEnable, true );" );
+			sb.AppendLine( "RenderState( DepthFunc, GREATER_EQUAL );" );
+		}
+		else
+		{
+			var renderFace = Graph.RenderFace switch
+			{
+				RenderFace.Front => $"{renderBackfaceCombo} ? NONE : BACK",
+				RenderFace.Back => $"{renderBackfaceCombo} ? NONE : FRONT",
+				RenderFace.Both => "NONE",
+				_ => "NONE",
+			};
 
-		sb.Append( $"RenderState( CullMode, {renderFace} );" );
+			sb.Append( $"RenderState( CullMode, {renderFace} );" );
+			sb.AppendLine();
+		}
 
 		return sb.ToString();
 	}
@@ -1708,11 +1729,6 @@ i.vPositionWs = float3( v.vTexCoord, 0.0f );" );
 	private string GenerateLocals( bool noPreviewOverride = false )
 	{
 		var sb = new StringBuilder();
-
-		if ( ShaderResult.Results.Any() )
-		{
-			sb.AppendLine();
-		}
 
 		foreach ( var gradient in ShaderResult.Gradients )
 		{

@@ -7,7 +7,7 @@ public static partial class ShaderTemplate
 	/// comments, {1} the common defines, {2} {3} {4} the vertex stage's globals, functions and body, {5} {6} its and the pixel
 	/// stage's includes and render state, {7} {8} the pixel stage's globals and functions, {9} {10} its locals and output.
 	/// </summary>
-	public static string Module => @"// A post-processing shader ShaderGraph generated from its graph, as a standalone module. Edit the graph, not this file.
+	public static string Module => @"// A shader generated from its ShaderGraph, as a standalone module. Edit the graph, not this file.
 /*sgp_shader_description*/
 #include ""sbox/pass.slangh""
 
@@ -17,17 +17,16 @@ Mode( Depth );
 #include ""sbox/common_features.slangh""
 
 /*sgp_shader_common*/
-
 #define S_UV2 1
 
 struct VertexInput
-{{
+{
 	#include ""sbox/common_vertex_input.slangh""
 	float4 vColor : COLOR0 < Semantic( Color ); >;
-}};
+};
 
 struct PixelInput
-{{
+{
 	#include ""sbox/common_pixel_input.slangh""
 	float3 vPositionOs : TEXCOORD14;
 	float3 vNormalOs : TEXCOORD15;
@@ -37,31 +36,25 @@ struct PixelInput
 	#if ( PROGRAM == VFX_PROGRAM_PS )
 		bool vFrontFacing : SV_IsFrontFace;
 	#endif
-}};
+};
 
 #if ( PROGRAM == VFX_PROGRAM_VS )
-#include ""sbox/vertex.slangh""
-/*sgp_vertex_combo_rules*/
-/*sgp_vertex_globals*/
-/*sgp_vertex_functions*/
-[shader( ""vertex"" )] PixelInput MainVs( VertexInput v )
-{{
-/*sgp_vertex_code*/
-}}
+	#include ""sbox/vertex.slangh""
+/*sgp_vertex_combo_rules*//*sgp_vertex_globals*//*sgp_vertex_functions*/
+	[shader( ""vertex"" )] PixelInput MainVs( VertexInput v )
+	{
+	/*sgp_vertex_code*/
+	}
 #endif // VS
 
 #if ( PROGRAM == VFX_PROGRAM_PS )
-#include ""sbox/pixel.slangh""
-/*sgp_pixel_combo_rules*/
-/*sgp_pixel_globals*/
-/*sgp_pixel_functions*/
-[shader( ""pixel"" )] float4 MainPs( PixelInput i ) : SV_Target0
-{{
-
-/*sgp_pixel_code*/
-
+	#include ""sbox/pixel.slangh""
+/*sgp_pixel_combo_rules*//*sgp_pixel_globals*//*sgp_pixel_functions*/
+	[shader( ""pixel"" )] float4 MainPs( PixelInput i ) : SV_Target0
+	{
+	/*sgp_pixel_code*/
 		return /*sgp_pixel_output*/;
-}}
+	}
 #endif // PS
 ";
 
@@ -119,22 +112,23 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 	{
 		{ "/*sgp_shader_description*/", "{0}" },
 		{ "/*sgp_shader_common*/", "{1}" },
+		
 		//{ "/*sgp_vertex_input_data*/", "{2}" },
 		//{ "/*sgp_pixel_input_data*/", "{3}" },
 
-		{ "/*sgp_vertex_globals*/", "{8}" },
-		{ "/*sgp_pixel_globals*/", "{4}" },
+		{ "/*sgp_vertex_globals*/", "{5}" },
+		{ "/*sgp_pixel_globals*/", "{2}" },
 
-		{ "/*sgp_vertex_combo_rules*/", "{9}" },
-		{ "/*sgp_pixel_combo_rules*/", "{10}" },
+		{ "/*sgp_vertex_combo_rules*/", "{6}" },
+		{ "/*sgp_pixel_combo_rules*/", "{7}" },
 
-		{ "/*sgp_vertex_functions*/", "{12}" },
-		{ "/*sgp_pixel_functions*/", "{11}" },
+		{ "/*sgp_vertex_functions*/", "{9}" },
+		{ "/*sgp_pixel_functions*/", "{8}" },
 
-		{ "/*sgp_vertex_code*/", "{7}" },
+		{ "/*sgp_vertex_code*/", "{4}" },
 
-		{ "/*sgp_pixel_code*/", "{5}" },
-		{ "/*sgp_pixel_output*/", "{13}" },
+		{ "/*sgp_pixel_code*/", "{3}" },
+		{ "/*sgp_pixel_output*/", "{10}" },
 	};
 
 	/// <summary>
