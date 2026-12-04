@@ -143,7 +143,7 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 
 		var formatableString = code;
 
-		// double up all { and }
+		// Double up all braces
 		formatableString = formatableString.Replace( "{", "{{" ).Replace( "}", "}}" );
 
 		// Replace all friendly named tags with the ones used by string.Format()
