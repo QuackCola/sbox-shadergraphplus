@@ -476,7 +476,7 @@ public sealed partial class GraphCompiler
 		// Evaluate: the pixel stage
 		sb.Append( '\n' );
 		sb.Append( interpolated ? "\tpublic void Evaluate( SurfaceInput<Varyings> i, inout SurfaceOutput o )\n\t{\n" : "\tpublic void Evaluate( SurfaceInput i, inout SurfaceOutput o )\n\t{\n" );
-		
+
 		if ( Graph.ShadingModel == ShadingModel.Lit ) sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
 
 		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "" );

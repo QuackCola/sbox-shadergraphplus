@@ -185,7 +185,7 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 		{ "PositionOffset", new( "PositionOffset" ) },
 	};
 
-	internal static ShaderTypeInfo SurfaceShaderTypeInfo => new( "Surface", "view_in_ar", 
+	internal static ShaderTypeInfo SurfaceShaderTypeInfo => new( "Surface", "view_in_ar",
 		ShaderDomain.Surface,
 		new List<string>()
 		{
