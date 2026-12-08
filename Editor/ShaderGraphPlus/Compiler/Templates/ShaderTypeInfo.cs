@@ -2,9 +2,9 @@
 
 public static partial class ShaderTemplate
 {
-	public sealed record ShaderTypeInfo( string Title, string Icon, ShaderDomain Domian, IEnumerable<string> SupportStrings, Dictionary<string, TemplateInputPlugInfo> InputPlugs ) : IValid
+	public sealed record ShaderTypeInfo( string Title, string Icon, ShaderDomain Domian, IEnumerable<string> SupportStrings, Dictionary<string, TemplateInputPlugInfo> Inputs ) : IValid
 	{
-		public bool IsValid => !string.IsNullOrWhiteSpace( Title ) && InputPlugs.Any();
+		public bool IsValid => !string.IsNullOrWhiteSpace( Title ) && Inputs.Any();
 
 		internal ShaderTypeInfo() : this( "", "", ShaderDomain.Surface, new List<string>(), new Dictionary<string, TemplateInputPlugInfo>() )
 		{
@@ -16,16 +16,16 @@ public static partial class ShaderTemplate
 		public bool HasSupport( string supportString ) => SupportStrings.Contains( supportString );
 
 		/// <summary>
-		/// Check to see if an input plug with the provided name exists.
+		/// Check to see if an input with the provided name exists.
 		/// </summary>
-		public bool HasInputPlug( string name ) => InputPlugs.ContainsKey( name );
+		public bool HasInput( string name ) => Inputs.ContainsKey( name );
 
 		/// <summary>
-		/// Try to get the named input plug.
+		/// Try to get the input by name.
 		/// </summary>
-		public bool TryGetInputPlug( string name, out TemplateInputPlugInfo plug )
+		public bool TryGetInput( string name, out TemplateInputPlugInfo plug )
 		{
-			return InputPlugs.TryGetValue( name, out plug );
+			return Inputs.TryGetValue( name, out plug );
 		}
 
 		public static implicit operator ShaderTypeInfo( ShaderTemplateResource userTemplate )
@@ -37,15 +37,19 @@ public static partial class ShaderTemplate
 			{
 				case ShaderDomain.Surface:
 					{
+						templatePlugs = ShaderTemplate.DefaultInputs;
+
 						if ( userTemplate.ShadingModel == ShadingModel.Lit )
 						{
-							templatePlugs = ShaderTemplateSurface.DefaultLitInputs;
-
 							supportStrings.Add( SupportsLitShading );
 						}
 						else
 						{
-							templatePlugs = ShaderTemplateSurface.DefaultUnlitInputs;
+							templatePlugs.Remove( "Emission" );
+							templatePlugs.Remove( "Normal" );
+							templatePlugs.Remove( "Roughness" );
+							templatePlugs.Remove( "Metalness" );
+							templatePlugs.Remove( "AmbientOcclusion" );
 
 							supportStrings.Add( SupportsUnlitShading );
 						}
@@ -54,7 +58,6 @@ public static partial class ShaderTemplate
 						{
 							templatePlugs.Remove( "Opacity" );
 						}
-
 						if ( !userTemplate.PositionOffset )
 						{
 							templatePlugs.Remove( "PositionOffset" );
@@ -75,14 +78,15 @@ public static partial class ShaderTemplate
 
 						break;
 					}
-				case ShaderDomain.Sky:
+				case ShaderDomain.Sky or ShaderDomain.PostProcess:
 					{
-						templatePlugs = ShaderTemplateSky.DefaultInputs;
-						break;
-					}
-				case ShaderDomain.PostProcess:
-					{
-						templatePlugs = ShaderTemplatePostProcess.DefaultInputs;
+						templatePlugs.Remove( "Opacity" );
+						templatePlugs.Remove( "Emission" );
+						templatePlugs.Remove( "Normal" );
+						templatePlugs.Remove( "Roughness" );
+						templatePlugs.Remove( "Metalness" );
+						templatePlugs.Remove( "AmbientOcclusion" );
+						templatePlugs.Remove( "PositionOffset" );
 						break;
 					}
 				default:

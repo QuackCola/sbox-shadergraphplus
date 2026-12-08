@@ -1481,8 +1481,6 @@ public class MainWindow : DockWindow
 		_generatedCodeTextView.Value = "";
 		Selection.Set( _graph );
 
-		//_blackboardView.RebuildTreeView();
-
 		if ( addToPath )
 			AddFileHistory( path );
 
@@ -1550,10 +1548,10 @@ public class MainWindow : DockWindow
 
 			_graph.ShaderTypeInfo = _graph.ShaderType switch
 			{
-				"Surface" => ShaderTemplateSurface.ShaderTypeInfo,
-				"Sky" => ShaderTemplateSky.ShaderTypeInfo,
-				"PostProcess" => ShaderTemplatePostProcess.ShaderTypeInfo,
-				_ => ShaderTemplateSurface.ShaderTypeInfo,
+				"Surface" => ShaderTemplate.SurfaceShaderTypeInfo,
+				"Sky" => ShaderTemplate.SkyShaderTypeInfo,
+				"PostProcess" => ShaderTemplate.PostProcessShaderTypeInfo,
+				_ => ShaderTemplate.SurfaceShaderTypeInfo,
 			};
 
 			_graph.ValidateShaderTypeInfo();

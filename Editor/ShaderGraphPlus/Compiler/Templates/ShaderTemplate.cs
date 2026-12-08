@@ -162,4 +162,52 @@ m.Normal = TransformNormal( m.Normal, i.Normal, i.TangentU, i.TangentV );
 		code = code.Replace( "half3", "float3" ).Replace( "half4", "float4" );
 		return preview ? code : code.Replace( "in Texture2D ", "in MaterialTexture2D " );
 	}
+
+	internal static Dictionary<string, TemplateEntry> BuiltInTemplateEntries => new()
+	{
+		{ "Surface", new ( "Surface", "view_in_ar" ) },
+		{ "Sky", new ( "Sky", "nights_stay" ) },
+		{ "PostProcess", new ( "PostProcess", "desktop_windows" ) },
+	};
+
+	internal static Dictionary<string, TemplateInputPlugInfo> DefaultInputs => new()
+	{
+		// Pixel Stage Inputs
+		{ "Albedo", new( "Albedo" ) },
+		{ "Emission", new( "Emission" ) },
+		{ "Opacity", new( "Opacity" ) },
+		{ "Normal", new( "Normal", "Normal (Tangent)" ) },
+		{ "Roughness", new( "Roughness" ) },
+		{ "Metalness", new( "Metalness" ) },
+		{ "AmbientOcclusion", new( "AmbientOcclusion" ) },
+
+		// Vertex Stage Inputs
+		{ "PositionOffset", new( "PositionOffset" ) },
+	};
+
+	internal static ShaderTypeInfo SurfaceShaderTypeInfo => new( "Surface", "view_in_ar", 
+		ShaderDomain.Surface,
+		new List<string>()
+		{
+			{ SupportsOpaqueBlend },
+			{ SupportsMaskedBlend },
+			{ SupportsTranslucentBlend },
+			{ SupportsLitShading },
+			{ SupportsUnlitShading },
+			{ SupportsAllRenderFace }
+		},
+		DefaultInputs
+		);
+
+	internal static ShaderTypeInfo PostProcessShaderTypeInfo => new( "PostProcess", "desktop_windows", ShaderDomain.PostProcess, new List<string>(), new()
+	{
+		// Pixel Stage Inputs
+		{ "Albedo", new( "Albedo" ) }
+	} );
+
+	internal static ShaderTypeInfo SkyShaderTypeInfo => new( "Sky", "nights_stay", ShaderDomain.Sky, new List<string>(), new()
+	{
+		// Pixel Stage Inputs
+		{ "Albedo", new( "Albedo" ) }
+	} );
 }

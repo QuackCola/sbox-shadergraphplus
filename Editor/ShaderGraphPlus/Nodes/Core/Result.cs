@@ -27,10 +27,10 @@ public sealed class Result : BaseResult
 	private bool IsLit => Graph.Domain == ShaderDomain.Surface && Graph.ShadingModel == ShadingModel.Lit;
 
 	[Hide]
-	private bool ShowPositionOffset => Graph.Domain == ShaderDomain.Surface && Graph.ShaderTypeInfo.IsValid && Graph.ShaderTypeInfo.HasInputPlug( "PositionOffset" );
+	private bool ShowPositionOffset => Graph.Domain == ShaderDomain.Surface && Graph.ShaderTypeInfo.IsValid && Graph.ShaderTypeInfo.HasInput( "PositionOffset" );
 
 	[Hide]
-	private bool ShowOpacityInput => Graph.Domain == ShaderDomain.Surface && Graph.ShaderTypeInfo.IsValid && Graph.ShaderTypeInfo.HasInputPlug( "Opacity" );
+	private bool ShowOpacityInput => Graph.Domain == ShaderDomain.Surface && Graph.ShaderTypeInfo.IsValid && Graph.ShaderTypeInfo.HasInput( "Opacity" );
 
 	[Hide, JsonIgnore]
 	public override bool CanPreview => false;

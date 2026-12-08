@@ -68,7 +68,7 @@ public sealed partial class ShaderTemplateResource
 	public bool TranslucentBlend { get; set; } = true;
 
 	[TabPage( "Code" ), TextArea]
-	public string Code { get; set; } = ShaderTemplateSurface.Code;
+	public string Code { get; set; } = "";//ShaderTemplateSurface.Code;
 
 	/// <summary>
 	/// Check the template for any errors.

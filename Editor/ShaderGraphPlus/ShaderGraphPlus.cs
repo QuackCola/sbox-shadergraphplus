@@ -180,7 +180,7 @@ public partial class ShaderGraphPlus : IBlackboardNodeGraph
 	private bool ShowBlendMode => Domain == ShaderDomain.Surface;
 
 	[Editor( ControlWidgetCustomEditors.ShaderTypeDropdownEditor )]
-	public string ShaderType { get; set; } = ShaderTemplateSurface.ShaderTypeInfo.Title;
+	public string ShaderType { get; set; } = ShaderTemplate.SurfaceShaderTypeInfo.Title;
 
 	[Hide]
 	public ShaderDomain Domain => ShaderTypeInfo.IsValid ? ShaderTypeInfo.Domian : ShaderDomain.Surface;

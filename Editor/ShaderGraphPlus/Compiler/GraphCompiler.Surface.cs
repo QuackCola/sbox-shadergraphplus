@@ -1,9 +1,4 @@
-﻿using Editor;
-using Microsoft.CodeAnalysis;
-using ShaderGraphPlus.Nodes;
-using SkiaSharp;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace ShaderGraphPlus;
@@ -481,7 +476,9 @@ public sealed partial class GraphCompiler
 		// Evaluate: the pixel stage
 		sb.Append( '\n' );
 		sb.Append( interpolated ? "\tpublic void Evaluate( SurfaceInput<Varyings> i, inout SurfaceOutput o )\n\t{\n" : "\tpublic void Evaluate( SurfaceInput i, inout SurfaceOutput o )\n\t{\n" );
-		sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
+		
+		if ( Graph.ShadingModel == ShadingModel.Lit ) sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
+
 		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "" );
 		sb.Append( IndentString( material.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
 		if ( Graph.BlendMode == BlendMode.Masked ) sb.Append( "\t\tm.AlphaTestReference = AlphaTestReference;\n" );

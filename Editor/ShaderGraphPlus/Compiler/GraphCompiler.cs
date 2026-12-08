@@ -1357,9 +1357,9 @@ public sealed partial class GraphCompiler
 			}
 		}
 
-		if ( UserShaderTemplate != null )
+		if ( UserShaderTemplate != null && UserShaderTemplate.ShaderDomain == ShaderDomain.Surface )
 		{
-			NodeErrors.Add( new DummyNode(), [$"User provided ShaderTemplates are not currently supported."] );
+			NodeErrors.Add( new DummyNode(), [$"User provided Surface ShaderTemplates are not currently supported."] );
 		}
 
 		// May have already evaluated and there's errors
@@ -1395,7 +1395,7 @@ public sealed partial class GraphCompiler
 		var pixelGlobals = GenerateGlobals();
 		var pixelLocals = GenerateLocals();
 
-		return string.Format( ShaderTemplate.ToFormattableString( ShaderTemplate.Module ),
+		return string.Format( ShaderTemplate.ToFormattableString( UserShaderTemplate != null ? UserShaderTemplate.Code : ShaderTemplate.Module ),
 			Comment( Graph.Description ),
 			GenerateCommon(),
 			IndentString( pixelGlobals, 1 ),

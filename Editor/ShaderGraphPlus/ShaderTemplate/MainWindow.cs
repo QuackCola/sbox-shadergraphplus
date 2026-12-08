@@ -237,13 +237,12 @@ public sealed class ShaderTemplateEditorWindow : DockWindow, IAssetEditor
 			switch ( _template.ShaderDomain )
 			{
 				case ShaderDomain.Surface:
-					_template.Code = ShaderTemplateSurface.Code;
-					break;
+					throw new NotImplementedException();
 				case ShaderDomain.Sky:
-					_template.Code = ShaderTemplateSky.Code;
+					_template.Code = ShaderTemplate.Module;
 					break;
 				case ShaderDomain.PostProcess:
-					_template.Code = ShaderTemplatePostProcess.Code;
+					_template.Code = ShaderTemplate.Module;
 					break;
 			}
 
