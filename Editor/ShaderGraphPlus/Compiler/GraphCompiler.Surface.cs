@@ -479,7 +479,7 @@ public sealed partial class GraphCompiler
 
 		if ( Graph.ShadingModel == ShadingModel.Lit ) sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
 
-		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "" );
+		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "\n" );
 		sb.Append( IndentString( material.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
 		if ( Graph.BlendMode == BlendMode.Masked ) sb.Append( "\t\tm.AlphaTestReference = AlphaTestReference;\n" );
 		sb.Append( "\t\to = m;\n\t}\n" );
