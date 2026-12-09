@@ -348,7 +348,10 @@ public class MainWindow : DockWindow
 		Editor.FileSystem.Root.CreateDirectory( ".source2/temp/shadergraphplus" );
 		Editor.FileSystem.Root.WriteAllText( resourcePath, _generatedCode );
 		if ( _previewPath is not null && _previewPath != resourcePath && Editor.FileSystem.Root.FileExists( _previewPath ) )
+		{
 			Editor.FileSystem.Root.DeleteFile( _previewPath );
+			Editor.FileSystem.Root.DeleteFile( $"{_previewPath}.meta" );
+		}
 		_previewPath = resourcePath;
 
 		_isCompiling = true;
