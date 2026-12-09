@@ -475,7 +475,8 @@ public sealed partial class GraphCompiler
 
 		// Evaluate: the pixel stage
 		sb.Append( '\n' );
-		sb.Append( interpolated ? "\tpublic void Evaluate( SurfaceInput<Varyings> i, inout SurfaceOutput o )\n\t{\n" : "\tpublic void Evaluate( SurfaceInput i, inout SurfaceOutput o )\n\t{\n" );
+		sb.Append( $"\tpublic void Evaluate( SurfaceInput{(interpolated ? "<Varyings>" : "")} i, inout SurfaceOutput o )" );
+		sb.Append( "\n\t{\n" );
 
 		if ( Graph.ShadingModel == ShadingModel.Lit ) sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
 
@@ -502,13 +503,12 @@ public sealed partial class GraphCompiler
 			if ( Varyings.HasFlag( VaryingUse.NormalOs ) ) sb.Append( "\t\to.NormalOs = v.ObjectNormal;\n" );
 			if ( Varyings.HasFlag( VaryingUse.TangentOs ) ) sb.Append( "\t\to.TangentOs = v.ObjectTangent;\n" );
 			if ( displace is not null ) sb.Append( IndentString( displace.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
-			sb.Append( "\t}\n" );
+			sb.Append( "\t}\n"	);
 		}
 
 		sb.Append( "}\n" );
 		return sb.ToString();
 	}
-
 
 	/// <summary>
 	/// An unlit graph's material: its colour and opacity as they are, no lights and no fog.
