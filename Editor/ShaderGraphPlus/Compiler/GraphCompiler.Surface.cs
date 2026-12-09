@@ -465,7 +465,7 @@ public sealed partial class GraphCompiler
 
 		sb.Append( $"\n[{string.Join( ", ", attributes )}]\n" );
 		sb.Append( $"public struct {type} : ISurface\n{{\n" );
-		sb.Append( "\t[Group( \"Rendering\" ), Feature( \"F_RENDER_BACKFACES\" ), TwoSided] bool RenderBackfaces;\n" );
+		sb.Append( "\t[Group( \"Rendering\" ), Feature( \"F_RENDER_BACKFACES\" ), TwoSided]\n\tbool RenderBackfaces;\n" );
 		if ( Graph.BlendMode == BlendMode.Masked )
 			sb.Append( "\t[Group( \"Translucent\" ), Range( 0.01, 0.99 )] float AlphaTestReference = 0.5;\n" );
 
@@ -478,7 +478,11 @@ public sealed partial class GraphCompiler
 		sb.Append( $"\tpublic void Evaluate( SurfaceInput{(interpolated ? "<Varyings>" : "")} i, inout SurfaceOutput o )" );
 		sb.Append( "\n\t{\n" );
 
-		if ( Graph.ShadingModel == ShadingModel.Lit ) sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
+		if ( Graph.ShadingModel == ShadingModel.Lit )
+		{
+			sb.Append( IndentString( ShaderTemplate.MaterialInit, 2 ) );
+			sb.Append( '\n' );
+		}
 
 		sb.Append( IndentString( pixelLocals?.Trim( '\n' ), 2 ) is { Length: > 0 } locals ? locals + "\n\n" : "\n" );
 		sb.Append( IndentString( material.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
@@ -706,7 +710,7 @@ public sealed partial class GraphCompiler
 					attributes.Add( "TextureAttribute( \"RepresentativeTexture\" )" );
 				}
 
-				sb.Append( $"\t[{string.Join( ", ", attributes )}] {type} {field.Name};\n" );
+				sb.Append( $"\t[{string.Join( ", ", attributes )}]\n\t{type} {field.Name};\n" );
 			}
 
 			foreach ( var parameter in result.SurfaceParameters.Values )
@@ -717,7 +721,7 @@ public sealed partial class GraphCompiler
 				var type = parameter.Components switch { 0 => "bool", 1 => "float", var n => $"float{n}" };
 				if ( parameter.IsAttribute )
 				{
-					sb.Append( $"\t[Attribute( \"{Quote( parameter.Attribute )}\" )] {type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
+					sb.Append( $"\t[Attribute( \"{Quote( parameter.Attribute )}\" )]\n\t{type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
 					continue;
 				}
 
@@ -732,7 +736,7 @@ public sealed partial class GraphCompiler
 					attributes.Add( $"Range( {Number( min )}, {Number( max )} )" );
 				}
 
-				sb.Append( $"\t[{string.Join( ", ", attributes )}] {type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
+				sb.Append( $"\t[{string.Join( ", ", attributes )}]\n\t{type} {parameter.Field} = {Initializer( type, parameter.Value )};\n" );
 			}
 
 			// The preview's values, bound by attribute so it changes them without compiling
