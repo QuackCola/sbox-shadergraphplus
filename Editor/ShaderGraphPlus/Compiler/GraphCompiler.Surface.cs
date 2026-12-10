@@ -507,7 +507,7 @@ public sealed partial class GraphCompiler
 			if ( Varyings.HasFlag( VaryingUse.NormalOs ) ) sb.Append( "\t\to.NormalOs = v.ObjectNormal;\n" );
 			if ( Varyings.HasFlag( VaryingUse.TangentOs ) ) sb.Append( "\t\to.TangentOs = v.ObjectTangent;\n" );
 			if ( displace is not null ) sb.Append( IndentString( displace.TrimEnd( '\n' ), 2 ) ).Append( '\n' );
-			sb.Append( "\t}\n"	);
+			sb.Append( "\t}\n" );
 		}
 
 		sb.Append( "}\n" );
