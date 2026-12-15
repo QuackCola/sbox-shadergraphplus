@@ -345,6 +345,7 @@ public class MainWindow : DockWindow
 		var previewName = PreviewName( _generatedCode );
 		var resourcePath = $".source2/temp/shadergraphplus/{previewName}.shader";
 
+		/*
 		Editor.FileSystem.Root.CreateDirectory( ".source2/temp/shadergraphplus" );
 		Editor.FileSystem.Root.WriteAllText( resourcePath, _generatedCode );
 		if ( _previewPath is not null && _previewPath != resourcePath && Editor.FileSystem.Root.FileExists( _previewPath ) )
@@ -352,6 +353,7 @@ public class MainWindow : DockWindow
 			Editor.FileSystem.Root.DeleteFile( _previewPath );
 			Editor.FileSystem.Root.DeleteFile( $"{_previewPath}.meta" );
 		}
+		*/
 		_previewPath = resourcePath;
 
 		_isCompiling = true;
@@ -361,31 +363,59 @@ public class MainWindow : DockWindow
 
 		_timeSinceCompile = 0;
 
-		CompileAsync( resourcePath, _graph.Domain == ShaderDomain.PostProcess );
+		//CompileAsync( resourcePath, _graph.Domain == ShaderDomain.PostProcess );
+		CompileAsync( null, _graph.Domain == ShaderDomain.PostProcess );
 	}
 
 	private async void CompileAsync( string path, bool module )
 	{
-		var full = Editor.FileSystem.Root.GetFullPath( path );
-
-		// A surface compiles with every pass, a post-processing module with its stages: the shader compiler's own errors
-		string errors;
-		try
+		if ( !string.IsNullOrWhiteSpace( path ) )
 		{
-			errors = module ? await Task.Run( () => ShaderUpgrade.CompileModule( full ) ) : await ShaderUpgrade.CompileSurfaceAsync( full );
+			var full = Editor.FileSystem.Root.GetFullPath( path );
+
+			// A surface compiles with every pass, a post-processing module with its stages: the shader compiler's own errors
+			string errors;
+			try
+			{
+				errors = module ? await Task.Run( () => ShaderUpgrade.CompileModule( full ) ) : await ShaderUpgrade.CompileSurfaceAsync( full );
+			}
+			catch ( Exception e )
+			{
+				errors = e.Message;
+			}
+
+			MainThread.Queue( () =>
+			{
+				if ( errors is not null )
+					_shaderCompileErrors.AddRange( errors.Split( '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ) );
+
+				OnCompileFinished( errors is null ? 0 : 1 );
+			} );
 		}
-		catch ( Exception e )
+		else
 		{
-			errors = e.Message;
+			List<string> errors = null;
+			Shader shader = null;
+
+			try
+			{
+				shader = await Shader.CompileAsync( $"{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}_generated", _generatedCode );
+			}
+			catch ( ShaderCompileException e )
+			{
+				errors = e.Errors.ToList();
+			}
+
+			MainThread.Queue( () =>
+			{
+				if ( errors is not null )
+				{
+					_shaderCompileErrors.AddRange( errors );
+				}
+
+				OnCompileFinished( errors is null ? 0 : 1, shader );
+			} );
 		}
-
-		MainThread.Queue( () =>
-		{
-			if ( errors is not null )
-				_shaderCompileErrors.AddRange( errors.Split( '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries ) );
-
-			OnCompileFinished( errors is null ? 0 : 1 );
-		} );
 	}
 
 	private readonly List<string> _shaderCompileErrors = new();
@@ -436,7 +466,7 @@ public class MainWindow : DockWindow
 		} );
 	}
 
-	private void OnCompileFinished( int exitCode )
+	private void OnCompileFinished( int exitCode, Shader compiledShader = null )
 	{
 		_isCompiling = false;
 
@@ -451,16 +481,25 @@ public class MainWindow : DockWindow
 
 		if ( exitCode == 0 && _shaderCompileErrors.Count == 0 )
 		{
-			Log.Info( $"Compile finished in {_timeSinceCompile}" );
+			SGPLogger.Info( $"Compile finished in {_timeSinceCompile}" );
 
-			// The .shader under the temporary folder the game reads: Slang by its content, so the material system draws it as a module
-			var shaderPath = $"shadergraphplus/{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}.shader";
+			if ( compiledShader == null )
+			{
+				// The .shader under the temporary folder the game reads: Slang by its content, so the material system draws it as a module
+				var shaderPath = $"shadergraphplus/{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}.shader";
 
-			_preview.Material = Material.Create( $"{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}_generated", shaderPath );
+				_preview.Material = Material.Create( $"{System.IO.Path.GetFileNameWithoutExtension( _previewPath )}_generated", shaderPath );
+			}
+			else
+			{
+				var material = Material.FromShader( compiledShader );
+				_preview.Material = material;
+				Log.Info( material.Name );
+			}
 		}
 		else
 		{
-			Log.Error( $"Compile failed in {_timeSinceCompile}" );
+			SGPLogger.Error( $"Compile failed in {_timeSinceCompile}" );
 
 			_output.GraphIssues = _shaderCompileErrors.Select( x => new GraphCompiler.GraphIssue { Message = x, IsWarning = false } ).ToList();
 			DockManager.RaiseDock( "Output" );
